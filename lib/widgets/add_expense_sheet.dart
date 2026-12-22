@@ -39,7 +39,9 @@ class _AddExpenseSheet extends StatefulWidget {
 }
 
 class _AddExpenseSheetState extends State<_AddExpenseSheet> {
+  static const _methods = ['Cash', 'eWallet', 'Card', 'QR'];
   late ExpenseCategory _category;
+  late String _paymentMethod;
   late final TextEditingController _amountController;
   late final TextEditingController _noteController;
 
@@ -49,6 +51,10 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
   void initState() {
     super.initState();
     _category = widget.initialCategory;
+    _paymentMethod = widget.existingExpense?.paymentMethod ?? 'Cash';
+    if (!_methods.contains(_paymentMethod)) {
+      _paymentMethod = 'Cash';
+    }
     final existing = widget.existingExpense;
     _amountController = TextEditingController(
       text: existing == null
@@ -81,6 +87,7 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
         widget.existingExpense!.copyWith(
           category: _category,
           amount: parsed,
+          paymentMethod: _paymentMethod,
           note: _noteController.text.trim(),
         ),
       );
@@ -88,7 +95,9 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
       await widget.controller.addExpense(
         category: _category,
         amount: parsed,
+        paymentMethod: _paymentMethod,
         note: _noteController.text.trim(),
+        suggestQuickLog: true,
       );
     }
 
@@ -110,12 +119,12 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              _isEditing ? 'Edit Expense' : 'Quick Add Expense',
+              _isEditing ? 'Edit Expense' : 'Add Detailed Expense',
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -135,7 +144,7 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
                 );
               }).toList(),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             TextField(
               controller: _amountController,
               autofocus: !_isEditing,
@@ -157,7 +166,7 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
               ),
               onSubmitted: (_) => _save(),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -174,7 +183,18 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
                 );
               }).toList(),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              children: _methods.map((method) {
+                return ChoiceChip(
+                  label: Text(method),
+                  selected: _paymentMethod == method,
+                  onSelected: (_) => setState(() => _paymentMethod = method),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 14),
             TextField(
               controller: _noteController,
               textCapitalization: TextCapitalization.sentences,
@@ -189,13 +209,13 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
               ),
               onSubmitted: (_) => _save(),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             FilledButton.icon(
               onPressed: _save,
               icon: Icon(_isEditing ? Icons.check_rounded : Icons.add_rounded),
               label: Text(_isEditing ? 'Save Changes' : 'Add Expense'),
               style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.symmetric(vertical: 15),
                 textStyle: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),

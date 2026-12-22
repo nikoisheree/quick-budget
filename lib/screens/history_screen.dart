@@ -104,8 +104,7 @@ class HistoryScreen extends StatelessWidget {
                     ),
                     child: ListTile(
                       leading: CircleAvatar(
-                        backgroundColor:
-                            expense.category.color.withOpacity(0.15),
+                        backgroundColor: expense.category.color.withAlpha(40),
                         child: Icon(
                           expense.category.icon,
                           color: expense.category.color,
@@ -118,7 +117,7 @@ class HistoryScreen extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(
-                        '${expense.category.label} • ${timeFormat.format(expense.createdAt)}',
+                        '${expense.category.label} • ${expense.paymentMethod} • ${timeFormat.format(expense.createdAt)}',
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -131,8 +130,10 @@ class HistoryScreen extends StatelessWidget {
                           ),
                           IconButton(
                             tooltip: 'Delete',
-                            icon: const Icon(Icons.delete_outline_rounded,
-                                size: 20),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 20,
+                            ),
                             onPressed: () =>
                                 controller.deleteExpense(expense.id),
                           ),

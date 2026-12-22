@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 
+import 'screens/awards_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/onboarding_screen.dart';
+import 'screens/settings_screen.dart';
 import 'state/budget_controller.dart';
 import 'widgets/add_expense_sheet.dart';
 
@@ -108,7 +111,7 @@ class _MainShellState extends State<_MainShell> {
   }
 
   void _handleWidgetUri(Uri? uri) {
-    if (uri == null || !mounted) return;
+    if (uri == null || !mounted || !widget.controller.onboarded) return;
     if (uri.host == 'add') {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -212,11 +215,68 @@ class _MainShellState extends State<_MainShell> {
   Widget build(BuildContext context) {
     final controller = widget.controller;
 
+    if (!controller.initialized) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (!controller.onboarded) {
+      return OnboardingScreen(
+        controller: controller,
+        onFinished: () {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) showQuickStartGuide(context);
+          });
+        },
+      );
+    }
+
+    final titles = ['Quick Budget', 'History', 'Awards', 'Settings'];
+    final body = switch (_selectedIndex) {
+      0 => HomeScreen(
+          controller: controller,
+          onEditBudget: _showEditBudgetDialog,
+        ),
+      1 => HistoryScreen(controller: controller),
+      2 => AwardsScreen(controller: controller),
+      _ => SettingsScreen(
+          controller: controller,
+          onEditBudget: _showEditBudgetDialog,
+        ),
+    };
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          _selectedIndex == 0 ? 'Quick Budget' : 'History',
-          style: const TextStyle(fontWeight: FontWeight.w700),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              titles[_selectedIndex],
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            if (_selectedIndex == 0) ...[
+              const SizedBox(width: 8),
+              ActionChip(
+                avatar: const Icon(Icons.shield_outlined, size: 14),
+                label: const Text('Private', style: TextStyle(fontSize: 11)),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                onPressed: () {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          '🛡️ 100% on-device • No ads • Data never leaves your phone',
+                        ),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                },
+              ),
+            ],
+          ],
         ),
         actions: [
           IconButton(
@@ -224,29 +284,25 @@ class _MainShellState extends State<_MainShell> {
             onPressed: _cycleThemeMode,
             icon: Icon(_themeIcon(controller.themeMode)),
           ),
-          IconButton(
-            tooltip: 'Set daily budget',
-            onPressed: _showEditBudgetDialog,
-            icon: const Icon(Icons.tune_rounded),
-          ),
         ],
       ),
-      body: controller.initialized
-          ? (_selectedIndex == 0
-              ? HomeScreen(
-                  controller: controller,
-                  onEditBudget: _showEditBudgetDialog,
-                )
-              : HistoryScreen(controller: controller))
-          : const Center(child: CircularProgressIndicator()),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showAddExpenseSheet(
-          context: context,
-          controller: controller,
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: KeyedSubtree(
+          key: ValueKey(_selectedIndex),
+          child: body,
         ),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Add'),
       ),
+      floatingActionButton: _selectedIndex == 3
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => showAddExpenseSheet(
+                context: context,
+                controller: controller,
+              ),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add'),
+            ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) =>
@@ -261,6 +317,16 @@ class _MainShellState extends State<_MainShell> {
             icon: Icon(Icons.history_outlined),
             selectedIcon: Icon(Icons.history_rounded),
             label: 'History',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.emoji_events_outlined),
+            selectedIcon: Icon(Icons.emoji_events_rounded),
+            label: 'Awards',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings_rounded),
+            label: 'Settings',
           ),
         ],
       ),

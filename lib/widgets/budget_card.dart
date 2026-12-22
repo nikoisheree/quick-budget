@@ -29,11 +29,11 @@ class BudgetCard extends StatelessWidget {
     return Card(
       elevation: 0,
       color: isOver
-          ? colors.errorContainer.withOpacity(0.55)
-          : colors.primaryContainer.withOpacity(0.55),
+          ? colors.errorContainer.withAlpha(180)
+          : colors.primaryContainer.withAlpha(180),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(22),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -51,8 +51,10 @@ class BudgetCard extends StatelessWidget {
                 const Spacer(),
                 TextButton.icon(
                   onPressed: onEditBudget,
-                  icon: const Icon(Icons.edit_rounded, size: 18),
-                  label: Text('Budget: ${controller.formatAmount(controller.dailyBudget)}'),
+                  icon: const Icon(Icons.edit_rounded, size: 16),
+                  label: Text(
+                    'Budget: ${controller.formatAmount(controller.dailyBudget)}',
+                  ),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     foregroundColor: isOver
@@ -62,34 +64,61 @@ class BudgetCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: remaining),
-              duration: const Duration(milliseconds: 450),
-              curve: Curves.easeOutCubic,
-              builder: (context, value, _) {
-                return Text(
-                  controller.formatAmount(value),
-                  style: theme.textTheme.displayMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1,
-                    color: isOver
-                        ? colors.error
-                        : colors.onPrimaryContainer,
+            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: remaining),
+                    duration: const Duration(milliseconds: 450),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, value, _) {
+                      return Text(
+                        controller.formatAmount(value),
+                        style: theme.textTheme.displayMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1,
+                          color: isOver
+                              ? colors.error
+                              : colors.onPrimaryContainer,
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
+                ),
+                GestureDetector(
+                  onTap: () {
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: Text(controller.moodMessage),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                  },
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 260),
+                    child: Text(
+                      controller.moodEmoji,
+                      key: ValueKey(controller.moodEmoji),
+                      style: const TextStyle(fontSize: 40),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             ClipRRect(
               borderRadius: BorderRadius.circular(999),
               child: Container(
-                height: 16,
+                height: 14,
                 width: double.infinity,
-                color: colors.surface.withOpacity(0.75),
+                color: colors.surface.withAlpha(190),
                 child: TweenAnimationBuilder<double>(
                   tween: Tween<double>(end: progress),
-                  duration: const Duration(milliseconds: 550),
+                  duration: const Duration(milliseconds: 520),
                   curve: Curves.easeOutCubic,
                   builder: (context, value, _) {
                     return FractionallySizedBox(
@@ -118,11 +147,18 @@ class BudgetCard extends StatelessWidget {
                     color: colors.onSurfaceVariant,
                   ),
                 ),
-                Text(
-                  '${(progress * 100).round()}% used',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colors.onSurfaceVariant,
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF6C00).withAlpha(38),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '🔥 ${controller.streak}-day streak',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFFC75100),
+                    ),
                   ),
                 ),
               ],

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../models/expense.dart';
 import '../state/budget_controller.dart';
 import '../widgets/add_expense_sheet.dart';
 import '../widgets/budget_card.dart';
@@ -19,8 +18,12 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final todayItems = controller.todayExpenses;
+    final quickLogs = controller.quickLogs;
+    final suggest = controller.pendingQuickSuggest;
     final timeFormat = DateFormat('h:mm a');
+    final remaining = controller.remainingToday;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
@@ -29,37 +32,235 @@ class HomeScreen extends StatelessWidget {
           controller: controller,
           onEditBudget: onEditBudget,
         ),
-        const SizedBox(height: 24),
-        Text(
-          'Quick Log',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 12),
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 3,
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.08,
-          children: ExpenseCategory.values.map((category) {
-            return _CategoryTile(
-              category: category,
-              onTap: () => showAddExpenseSheet(
-                context: context,
-                controller: controller,
-                initialCategory: category,
+        if (controller.advisoryEnabled) ...[
+          const SizedBox(height: 12),
+          Card(
+            elevation: 0,
+            color: colors.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: colors.outlineVariant),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Text(
+                    controller.overAmount > 50
+                        ? '🤡'
+                        : controller.isOverBudget
+                            ? '🙃'
+                            : remaining > 0
+                                ? '💡'
+                                : '😅',
+                    style: const TextStyle(fontSize: 22),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      controller.advisoryText,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                  if (remaining > 0) ...[
+                    const SizedBox(width: 8),
+                    FilledButton.tonal(
+                      onPressed: () {
+                        controller.transferToSavings(remaining);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              '🏦 Saved ${controller.formatAmount(remaining)}!',
+                            ),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      child: Text('Save ${controller.formatAmount(remaining)}'),
+                    ),
+                  ],
+                ],
               ),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 28),
+            ),
+          ),
+        ],
+        if (suggest != null) ...[
+          const SizedBox(height: 12),
+          Card(
+            elevation: 0,
+            color: colors.primaryContainer.withAlpha(110),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: colors.primary),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(suggest.category.icon, color: suggest.category.color),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Pin "${suggest.label} ${controller.formatAmount(suggest.amount)}" to Quick Log?',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: controller.acceptQuickSuggest,
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    child: const Text('Pin'),
+                  ),
+                  IconButton(
+                    tooltip: 'Dismiss',
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    onPressed: controller.dismissQuickSuggest,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 20),
         Row(
           children: [
             Text(
-              'Today\'s Expenses',
+              'Quick Log',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              quickLogs.isEmpty ? 'Personalized' : '1-tap instant add',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (quickLogs.isEmpty)
+          Card(
+            elevation: 0,
+            color: colors.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Text(
+                'No Quick Log shortcuts yet.\nTap + Add below and we\'ll suggest shortcuts for you!',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          )
+        else
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.0,
+            ),
+            itemCount: quickLogs.length,
+            itemBuilder: (context, index) {
+              final q = quickLogs[index];
+              return Stack(
+                children: [
+                  Material(
+                    color: colors.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () {
+                        controller.addExpense(
+                          category: q.category,
+                          amount: q.amount,
+                          note: q.label,
+                          paymentMethod: 'Quick',
+                        );
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Added ${controller.formatAmount(q.amount)} ${q.label}',
+                              ),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                      },
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircleAvatar(
+                                radius: 18,
+                                backgroundColor: q.category.color.withAlpha(40),
+                                child: Icon(
+                                  q.category.icon,
+                                  color: q.category.color,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                q.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                controller.formatAmount(q.amount),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: IconButton(
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 14,
+                      icon: Icon(Icons.close_rounded, color: colors.outline),
+                      onPressed: () => controller.removeQuickLog(q.id),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Text(
+              "Today's Expenses",
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -68,7 +269,7 @@ class HomeScreen extends StatelessWidget {
             Text(
               '${todayItems.length} item${todayItems.length == 1 ? '' : 's'}',
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: colors.onSurfaceVariant,
               ),
             ),
           ],
@@ -77,7 +278,7 @@ class HomeScreen extends StatelessWidget {
         if (todayItems.isEmpty)
           Card(
             elevation: 0,
-            color: theme.colorScheme.surfaceContainerLow,
+            color: colors.surfaceContainerLow,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
@@ -85,11 +286,7 @@ class HomeScreen extends StatelessWidget {
               padding: const EdgeInsets.all(24),
               child: Column(
                 children: [
-                  Icon(
-                    Icons.savings_outlined,
-                    size: 40,
-                    color: theme.colorScheme.primary,
-                  ),
+                  Icon(Icons.savings_outlined, size: 38, color: colors.primary),
                   const SizedBox(height: 8),
                   Text(
                     'No spending yet today!',
@@ -99,9 +296,9 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Tap a category above to log an expense.',
+                    'Tap + Add below to log your first expense.',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -114,28 +311,24 @@ class HomeScreen extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: Card(
                 elevation: 0,
-                color: theme.colorScheme.surfaceContainerLow,
+                color: colors.surfaceContainerLow,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   leading: CircleAvatar(
-                    backgroundColor: expense.category.color.withOpacity(0.15),
+                    backgroundColor: expense.category.color.withAlpha(40),
                     child: Icon(
                       expense.category.icon,
                       color: expense.category.color,
                     ),
                   ),
                   title: Text(
-                    expense.note.isEmpty
-                        ? expense.category.label
-                        : expense.note,
+                    expense.note.isEmpty ? expense.category.label : expense.note,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    '${expense.category.label} • ${timeFormat.format(expense.createdAt)}',
+                    '${expense.category.label} • ${expense.paymentMethod} • ${timeFormat.format(expense.createdAt)}',
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -163,58 +356,6 @@ class HomeScreen extends StatelessWidget {
             );
           }),
       ],
-    );
-  }
-}
-
-class _CategoryTile extends StatelessWidget {
-  const _CategoryTile({
-    required this.category,
-    required this.onTap,
-  });
-
-  final ExpenseCategory category;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: category.color.withOpacity(0.16),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  category.icon,
-                  color: category.color,
-                  size: 26,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                category.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
