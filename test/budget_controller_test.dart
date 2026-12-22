@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quick_budget/models/expense.dart';
 import 'package:quick_budget/services/budget_storage.dart';
@@ -12,6 +13,12 @@ class _FakeStorage extends BudgetStorage {
 
   @override
   Future<void> saveDailyBudget(double amount) async => budget = amount;
+
+  @override
+  Future<String> loadCurrency() async => 'RM';
+
+  @override
+  Future<ThemeMode> loadThemeMode() async => ThemeMode.system;
 
   @override
   Future<List<Expense>> loadExpenses() async => items;

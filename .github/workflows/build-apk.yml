@@ -31,6 +31,7 @@ jobs:
         run: |
           if [ ! -f android/gradlew ]; then
             flutter create --platforms=android --org com.example . --no-overwrite
+            rm -f test/widget_test.dart
           fi
 
       - name: Install dependencies
