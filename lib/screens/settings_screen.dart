@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../state/budget_controller.dart';
+import 'onboarding_screen.dart';
 import 'widget_preview_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -277,6 +278,14 @@ class SettingsScreen extends StatelessWidget {
           },
         ),
         tile(
+          icon: Icons.menu_book_rounded,
+          color: const Color(0xFF1E88E5),
+          title: 'Quick Start Guide',
+          subtitle: 'Replay the 3-step app guideline anytime',
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => showQuickStartGuide(context),
+        ),
+        tile(
           icon: Icons.lightbulb_outline_rounded,
           color: const Color(0xFF00897B),
           title: 'Savings Advisory',
@@ -374,7 +383,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'Quick Budget v1.0.0 • Built for Google Pixel',
+          'Quick Budget v1.0.0 • Created by Niko',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
             color: colors.onSurfaceVariant,

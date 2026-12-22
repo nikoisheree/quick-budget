@@ -3,7 +3,6 @@ package com.example.quick_budget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -62,7 +61,7 @@ class QuickBudgetWidgetProvider : HomeWidgetProvider() {
         views.setTextViewText(R.id.widget_remaining, "$currency$remaining")
         views.setTextColor(
             R.id.widget_remaining,
-            if (isOver) Color.parseColor("#B3261E") else Color.parseColor("#0B6E4F")
+            context.getColor(if (isOver) R.color.widget_error else R.color.widget_accent)
         )
         views.setProgressBar(R.id.widget_progress, 100, progress.coerceIn(0, 100), false)
 
