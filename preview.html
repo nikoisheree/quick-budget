@@ -1,0 +1,1890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quick Budget — Google Pixel Preview</title>
+  <style>
+    :root {
+      --bg: #f4f7f5;
+      --surface: #ffffff;
+      --surface-low: #edf2ef;
+      --primary: #0b6e4f;
+      --primary-container: #c8eadc;
+      --on-primary-container: #063827;
+      --text: #161d1a;
+      --muted: #55635d;
+      --border: #d7e0dc;
+      --amber: #ef6c00;
+      --error: #b3261e;
+      --error-container: #f9dedc;
+      --on-error-container: #410e0b;
+      --widget-bg: #eef6f2;
+      --widget-track: #d4e6df;
+    }
+
+    body.dark {
+      --bg: #0f1512;
+      --surface: #171e1b;
+      --surface-low: #1f2824;
+      --primary: #6dd6b0;
+      --primary-container: #154d39;
+      --on-primary-container: #d2f5e6;
+      --text: #e2e9e5;
+      --muted: #9aa9a2;
+      --border: #2a3530;
+      --amber: #ff9d42;
+      --error: #f2b8b5;
+      --error-container: #601410;
+      --on-error-container: #f9dedc;
+      --widget-bg: #1d2b25;
+      --widget-track: #2e4239;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 24px 16px 48px;
+      transition: background 0.25s, color 0.25s;
+    }
+
+    .layout {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 28px;
+      align-items: flex-start;
+      justify-content: center;
+      max-width: 900px;
+      width: 100%;
+    }
+
+    /* Google Pixel Phone Frame */
+    .phone {
+      width: 372px;
+      height: 780px;
+      background: var(--surface);
+      border: 9px solid #151716;
+      border-radius: 44px;
+      box-shadow: 0 28px 70px rgba(0,0,0,0.24), inset 0 0 0 1px rgba(255,255,255,0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .pixel-camera {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: #0c0d0d;
+      box-shadow: inset 0 0 0 2px #1f2221;
+      z-index: 20;
+    }
+
+    .status-bar {
+      height: 30px;
+      padding: 8px 22px 0;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .app-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px 6px;
+      flex-shrink: 0;
+    }
+
+    .app-bar h1 {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .secure-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--surface-low);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 17px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .icon-btn:hover { background: var(--surface-low); }
+
+    .screen {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 16px 86px;
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(12px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.88); }
+      70% { transform: scale(1.03); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .screen.tab-enter { animation: fadeSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+
+    /* Hero Card */
+    .budget-card {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-radius: 26px;
+      padding: 20px;
+      border: 1px solid rgba(11,110,79,0.14);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.06);
+      transition: background 0.3s, color 0.3s;
+    }
+    .budget-card.over {
+      background: var(--error-container);
+      color: var(--on-error-container);
+    }
+
+    .budget-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .edit-budget-btn {
+      background: rgba(255,255,255,0.45);
+      border: none;
+      color: inherit;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    body.dark .edit-budget-btn { background: rgba(0,0,0,0.28); }
+
+    .mood-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 8px 0 14px;
+    }
+    .remaining {
+      font-size: 40px;
+      font-weight: 800;
+      letter-spacing: -1px;
+    }
+    .budget-card.over .remaining { color: var(--error); }
+    .mood-emoji {
+      font-size: 38px;
+      cursor: pointer;
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .mood-emoji:hover { transform: scale(1.18) rotate(-8deg); }
+
+    .progress-track {
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.65);
+      overflow: hidden;
+    }
+    body.dark .progress-track { background: rgba(0,0,0,0.3); }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--primary);
+      transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1), background 0.3s ease;
+    }
+    .progress-fill.warn { background: var(--amber); }
+    .progress-fill.over { background: var(--error); }
+
+    .budget-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 10px;
+    }
+
+    .streak-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(239,108,0,0.16);
+      color: #c75100;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    body.dark .streak-pill { color: #ffb74d; }
+
+    .advisory {
+      margin-top: 12px;
+      background: var(--surface-low);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 18px 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .cat-tile {
+      background: var(--surface-low);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 10px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      color: var(--text);
+      font-weight: 600;
+      font-size: 12px;
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+      animation: popIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    .cat-tile:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.08); }
+    .cat-tile:active { transform: scale(0.92); }
+    .cat-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .expense-item {
+      background: var(--surface-low);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: transform 0.2s ease, opacity 0.22s ease, max-height 0.26s ease, margin 0.26s ease, padding 0.26s ease;
+      overflow: hidden;
+    }
+    .screen.tab-enter .expense-item {
+      animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    .expense-item.removing {
+      opacity: 0;
+      transform: translateX(28px) scale(0.95);
+      max-height: 0 !important;
+      margin-bottom: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+    }
+    .expense-info { flex: 1; min-width: 0; }
+    .expense-title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .expense-sub { font-size: 11px; color: var(--muted); }
+    .expense-amt { font-weight: 700; font-size: 14px; }
+    .del-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 15px;
+      padding: 5px;
+      border-radius: 999px;
+    }
+    .del-btn:hover { background: rgba(0,0,0,0.08); color: var(--error); }
+
+    .empty {
+      background: var(--surface-low);
+      border-radius: 18px;
+      padding: 20px 14px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+      text-align: center;
+    }
+    .cal-dow {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      padding-bottom: 4px;
+    }
+    .cal-day {
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-low);
+      color: var(--muted);
+      cursor: pointer;
+      transition: transform 0.16s ease;
+    }
+    .cal-day:hover { transform: scale(1.1); }
+    .cal-day.saved { background: var(--primary-container); color: var(--on-primary-container); }
+    .cal-day.over { background: var(--error-container); color: var(--error); }
+    .cal-day.today { border: 2px solid var(--primary); color: var(--text); }
+    .cal-day.empty { background: transparent; cursor: default; pointer-events: none; }
+
+    .badge-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .badge-card {
+      background: var(--surface-low);
+      border-radius: 18px;
+      padding: 13px 10px;
+      text-align: center;
+      border: 1.5px solid var(--border);
+      cursor: pointer;
+    }
+    .badge-card.unlocked { border-color: var(--primary); animation: popIn 0.34s cubic-bezier(0.16, 1, 0.3, 1); }
+    .badge-card.locked { opacity: 0.48; filter: grayscale(0.75); }
+    .badge-icon { font-size: 26px; margin-bottom: 3px; }
+    .badge-name { font-size: 12px; font-weight: 700; }
+    .badge-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* FAB, Nav Bar & Gesture Pill */
+    .fab {
+      position: absolute;
+      right: 16px;
+      bottom: 94px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 18px;
+      padding: 11px 18px;
+      font-weight: 700;
+      font-size: 14px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.22);
+      cursor: pointer;
+      z-index: 5;
+    }
+    body.dark .fab { color: #05291c; }
+
+    .nav-bar {
+      height: 62px;
+      background: var(--surface-low);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 6px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .nav-btn {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      padding: 6px 2px;
+      border-radius: 16px;
+      white-space: nowrap;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .nav-btn span:first-child { font-size: 16px; line-height: 1; }
+    .nav-btn.active {
+      color: var(--on-primary-container);
+      background: var(--primary-container);
+    }
+
+    .gesture-bar {
+      height: 18px;
+      background: var(--surface-low);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .gesture-pill {
+      width: 112px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--text);
+      opacity: 0.35;
+    }
+
+    /* Toast & Confetti */
+    .toast {
+      position: absolute;
+      top: 44px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: #1b2420;
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 30;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Duolingo-style Achievement Modal */
+    .duo-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.48);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease;
+      z-index: 35;
+      padding: 20px;
+    }
+    .duo-backdrop.open { opacity: 1; pointer-events: auto; }
+    .duo-card {
+      width: 100%;
+      max-width: 286px;
+      background: var(--surface);
+      border: 2px solid var(--primary);
+      border-radius: 28px;
+      padding: 26px 20px 20px;
+      text-align: center;
+      box-shadow: 0 22px 48px rgba(0,0,0,0.28);
+      transform: scale(0.75) translateY(20px);
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .duo-backdrop.open .duo-card { transform: scale(1) translateY(0); }
+    .duo-badge {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 12px;
+      border-radius: 999px;
+      background: var(--primary-container);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 46px;
+      box-shadow: 0 0 0 8px rgba(11,110,79,0.12);
+      animation: duoBounce 1.1s ease-in-out infinite;
+    }
+    @keyframes duoBounce {
+      0%, 100% { transform: scale(1) translateY(0); }
+      50% { transform: scale(1.07) translateY(-5px); }
+    }
+    .duo-xp {
+      display: inline-block;
+      margin: 8px 0 18px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(239,108,0,0.16);
+      color: #c75100;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+    body.dark .duo-xp { color: #ffb74d; }
+    .duo-btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 16px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .duo-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.2); }
+    body.dark .duo-btn { color: #05291c; }
+
+    /* Bottom Sheet */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0);
+      pointer-events: none;
+      display: flex;
+      align-items: flex-end;
+      z-index: 20;
+      transition: background 0.25s ease;
+    }
+    .sheet-backdrop.open { background: rgba(0,0,0,0.45); pointer-events: auto; }
+    .sheet {
+      width: 100%;
+      background: var(--surface);
+      border-radius: 26px 26px 0 0;
+      padding: 12px 18px 22px;
+      transform: translateY(105%);
+      transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+      max-height: 88%;
+      overflow-y: auto;
+    }
+    .sheet-backdrop.open .sheet { transform: translateY(0); }
+    .sheet-handle { width: 40px; height: 4px; border-radius: 999px; background: var(--border); margin: 0 auto 12px; }
+    .sheet h2 { margin: 0 0 10px; font-size: 18px; }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface-low);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.selected {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: transparent;
+    }
+
+    .field {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-low);
+      color: var(--text);
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+
+    .save-btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 999px;
+      border: none;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    body.dark .save-btn { color: #05291c; }
+
+    /* Widget */
+    .widget {
+      background: var(--widget-bg);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 16px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.1);
+      transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      width: 174px;
+    }
+    .widget.wide { width: 100%; }
+    .widget-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: var(--muted); }
+    .widget-add {
+      width: 34px; height: 34px; border-radius: 999px;
+      background: var(--primary); color: #fff; border: none; font-size: 22px; line-height: 1; cursor: pointer;
+    }
+    body.dark .widget-add { color: #05291c; }
+    .widget-val { font-size: 32px; font-weight: 800; color: var(--primary); margin: 12px 0; }
+    .widget.over .widget-val { color: var(--error); }
+    .widget-track { height: 8px; border-radius: 999px; background: var(--widget-track); overflow: hidden; }
+    .widget-fill { height: 100%; background: var(--primary); transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+    .widget.over .widget-fill { background: var(--error); }
+    .widget-summary { display: none; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 8px; font-weight: 600; }
+    .widget.wide .widget-summary { display: flex; }
+
+    /* Side Panel */
+    .side-panel { width: 320px; display: flex; flex-direction: column; gap: 16px; }
+    .panel-card { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 18px; }
+    .panel-card h2 { margin: 0 0 6px; font-size: 16px; }
+    .panel-card p { margin: 0 0 12px; font-size: 12px; color: var(--muted); line-height: 1.4; }
+    .toggle-btn {
+      width: 100%; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface-low); color: var(--text); font-weight: 600; font-size: 12px; cursor: pointer;
+    }
+    .toggle-btn.active { background: var(--primary); color: #fff; border-color: transparent; }
+    body.dark .toggle-btn.active { color: #05291c; }
+    .app-icon-btn {
+      width: 68px;
+      height: 68px;
+      border: none;
+      padding: 0;
+      border-radius: 20px;
+      background: transparent;
+      cursor: pointer;
+      box-shadow: 0 10px 22px rgba(11,110,79,0.28);
+      transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.24s ease;
+    }
+    .app-icon-btn:hover { transform: scale(1.06) translateY(-2px); box-shadow: 0 14px 28px rgba(11,110,79,0.34); }
+    .app-icon-btn:active { transform: scale(0.88); }
+
+    .onboarding-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(175deg, var(--primary-container) 0%, var(--surface) 44%, var(--surface) 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 46px 22px 28px;
+      z-index: 38;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.03);
+      transition: opacity 0.3s ease, transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+      overflow-y: auto;
+    }
+    .onboarding-overlay.open { opacity: 1; pointer-events: auto; transform: scale(1); }
+    .ob-hero-icon {
+      animation: heroFloat 3.2s ease-in-out infinite;
+    }
+    @keyframes heroFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    .guide-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.52);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 39;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .guide-overlay.open { opacity: 1; pointer-events: auto; }
+    .guide-card {
+      width: 100%;
+      max-width: 300px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 28px;
+      padding: 24px 20px 20px;
+      text-align: center;
+      box-shadow: 0 24px 52px rgba(0,0,0,0.28);
+      transform: translateY(24px) scale(0.92);
+      transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .guide-overlay.open .guide-card { transform: translateY(0) scale(1); }
+    .guide-dots { display: flex; justify-content: center; gap: 6px; margin: 14px 0 16px; }
+    .guide-dot {
+      width: 8px; height: 8px; border-radius: 999px;
+      background: var(--border);
+      transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1), background 0.25s ease;
+    }
+    .guide-dot.active { width: 22px; background: var(--primary); }
+
+    .ob-avatar-pick {
+      width: 46px;
+      height: 46px;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background: var(--surface-low);
+      font-size: 24px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s ease, background 0.2s ease;
+    }
+    .ob-avatar-pick:hover { transform: scale(1.08); }
+    .ob-avatar-pick.selected {
+      border-color: var(--primary);
+      background: var(--primary-container);
+      transform: scale(1.12);
+      box-shadow: 0 6px 14px rgba(11,110,79,0.2);
+    }
+
+    .launch-splash {
+      position: absolute;
+      inset: 0;
+      background: var(--primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.7);
+      border-radius: 44px;
+      transition: opacity 0.28s ease, transform 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 45;
+    }
+    .launch-splash.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .launch-splash svg {
+      animation: iconPop 0.48s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes iconPop {
+      0% { transform: scale(0.45) rotate(-10deg); }
+      70% { transform: scale(1.1) rotate(3deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    /* Native 60/120Hz GPU-Composited Layer Hints (without overriding element transforms) */
+    .phone, .screen, .progress-fill, .widget, .widget-fill {
+      backface-visibility: hidden;
+    }
+    .screen {
+      will-change: scroll-position;
+      -webkit-overflow-scrolling: touch;
+    }
+    .progress-fill, .widget-fill {
+      will-change: width;
+      contain: strict;
+    }
+    .sheet, .duo-card, .guide-card, .launch-splash, .ob-hero-icon, .toast {
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    .palette-row { display: flex; gap: 10px; }
+    .swatch { width: 28px; height: 28px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; transition: transform 0.2s; }
+    .swatch:hover { transform: scale(1.12); }
+    .swatch.active { border-color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <!-- Google Pixel Phone Frame -->
+    <div class="phone">
+      <div class="pixel-camera" aria-hidden="true"></div>
+      <div class="launch-splash" id="launch-splash" aria-hidden="true">
+        <svg width="84" height="84" viewBox="0 0 96 96" fill="none">
+          <rect x="6" y="6" width="84" height="84" rx="24" fill="#ffffff"/>
+          <rect x="20" y="28" width="56" height="42" rx="12" fill="#0b6e4f"/>
+          <rect x="20" y="24" width="44" height="14" rx="7" fill="#189169"/>
+          <rect x="52" y="42" width="26" height="16" rx="8" fill="#c8eadc"/>
+          <circle cx="60" cy="50" r="4" fill="#0b6e4f"/>
+          <path d="M28 58l8-8 6 5 9-9" stroke="#6dd6b0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div style="color:#fff;font-size:20px;font-weight:800;letter-spacing:-0.3px">Quick Budget</div>
+      </div>
+      <div class="onboarding-overlay" id="onboarding-overlay">
+        <div>
+          <div style="text-align:center;margin-bottom:22px">
+            <div class="ob-hero-icon" style="width:76px;height:76px;margin:0 auto 14px;border-radius:24px;overflow:hidden;box-shadow:0 0 0 8px rgba(11,110,79,0.12), 0 14px 28px rgba(11,110,79,0.28)">
+              <svg width="76" height="76" viewBox="0 0 96 96" fill="none">
+                <rect width="96" height="96" rx="24" fill="#0b6e4f"/>
+                <rect x="20" y="28" width="56" height="42" rx="12" fill="#ffffff"/>
+                <rect x="20" y="23" width="42" height="12" rx="6" fill="#c8eadc"/>
+                <rect x="52" y="42" width="26" height="16" rx="8" fill="#0b6e4f"/>
+                <circle cx="60" cy="50" r="3.8" fill="#c8eadc"/>
+                <path d="M28 58l8-8 6 5 8-8" stroke="#0b6e4f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <h2 style="margin:0 0 6px;font-size:26px;font-weight:800;letter-spacing:-0.5px">Meet Quick Budget</h2>
+            <p style="margin:0;font-size:13px;color:var(--muted);line-height:1.4">Track daily spending in one tap.<br/>Simple, private, and built for your Pixel.</p>
+          </div>
+
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:18px;box-shadow:0 12px 30px rgba(0,0,0,0.06)">
+            <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:8px">CHOOSE YOUR AVATAR</div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:16px" id="ob-avatar-row">
+              <button type="button" class="ob-avatar-pick selected" onclick="pickOnboardingAvatar('😎', this)">😎</button>
+              <button type="button" class="ob-avatar-pick" onclick="pickOnboardingAvatar('🦊', this)">🦊</button>
+              <button type="button" class="ob-avatar-pick" onclick="pickOnboardingAvatar('🐼', this)">🐼</button>
+              <button type="button" class="ob-avatar-pick" onclick="pickOnboardingAvatar('🚀', this)">🚀</button>
+              <button type="button" class="ob-avatar-pick" onclick="pickOnboardingAvatar('🦉', this)">🦉</button>
+            </div>
+
+            <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:6px">YOUR NAME <span style="color:var(--error)">*</span></div>
+            <input class="field" id="ob-name" type="text" placeholder="Enter your name" style="margin-bottom:14px" oninput="clearObError()" />
+
+            <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:6px">DAILY BUDGET <span style="color:var(--error)">*</span></div>
+            <input class="field" id="ob-budget" type="number" min="1" step="1" placeholder="e.g., 50" value="50" style="font-weight:700;margin-bottom:8px" oninput="clearObError()" />
+            <div class="chip-row" style="margin-bottom:0">
+              <button type="button" class="chip" onclick="document.getElementById('ob-budget').value=30;clearObError()">RM30</button>
+              <button type="button" class="chip selected" onclick="document.getElementById('ob-budget').value=50;clearObError()">RM50</button>
+              <button type="button" class="chip" onclick="document.getElementById('ob-budget').value=80;clearObError()">RM80</button>
+              <button type="button" class="chip" onclick="document.getElementById('ob-budget').value=100;clearObError()">RM100</button>
+            </div>
+            <div id="ob-error" style="display:none;color:var(--error);font-size:12px;font-weight:700;margin-top:10px;text-align:center"></div>
+          </div>
+        </div>
+
+        <div style="margin-top:18px">
+          <button class="duo-btn" style="border-radius:999px;padding:15px;font-size:15px" onclick="completeOnboarding()">Start Budgeting →</button>
+          <div style="text-align:center;font-size:11px;color:var(--muted);margin-top:10px">
+            🛡️ 100% on-device • No password or bank login needed
+          </div>
+        </div>
+      </div>
+      <div class="guide-overlay" id="guide-overlay">
+        <div class="guide-card">
+          <div id="guide-step-body"></div>
+          <div class="guide-dots" id="guide-dots"></div>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="toggle-btn" style="flex:0.8" onclick="closeGuide()">Skip</button>
+            <button type="button" class="duo-btn" style="flex:1.6;padding:11px" id="guide-next-btn" onclick="nextGuideStep()">Next →</button>
+          </div>
+        </div>
+      </div>
+      <div class="duo-backdrop" id="duo-backdrop" onclick="if(event.target.id==='duo-backdrop') closeDuo()">
+        <div class="duo-card">
+          <div class="duo-badge" id="duo-icon">🏆</div>
+          <div id="duo-title" style="font-size:21px;font-weight:800;margin-bottom:4px">Target Achieved!</div>
+          <div id="duo-desc" style="font-size:13px;color:var(--muted);line-height:1.35">You stayed right under your budget!</div>
+          <div class="duo-xp" id="duo-xp">+50 XP</div>
+          <button class="duo-btn" onclick="closeDuo()">AWESOME</button>
+        </div>
+      </div>
+      <div class="toast" id="toast">🎉 Ready!</div>
+
+      <div class="status-bar">
+        <span>12:01</span>
+        <span>5G • 94%</span>
+      </div>
+
+      <div class="app-bar">
+        <div style="display:flex;align-items:center;gap:8px">
+          <h1 id="app-title">Quick Budget</h1>
+          <span class="secure-chip" onclick="showToast('🛡️ 100% on-device • No ads • Data never leaves your phone')">🛡️ Private</span>
+        </div>
+        <button class="icon-btn" id="theme-toggle" title="Toggle light/dark mode">🌓</button>
+      </div>
+
+      <div class="screen" id="screen-content"></div>
+
+      <button class="fab" id="fab-add">+ Add</button>
+
+      <div class="nav-bar">
+        <button class="nav-btn active" id="nav-today"><span>👛</span><span>Today</span></button>
+        <button class="nav-btn" id="nav-history"><span>🕘</span><span>History</span></button>
+        <button class="nav-btn" id="nav-awards"><span>🏆</span><span>Awards</span></button>
+        <button class="nav-btn" id="nav-settings"><span>⚙️</span><span>Settings</span></button>
+      </div>
+
+      <div class="gesture-bar" aria-hidden="true">
+        <div class="gesture-pill"></div>
+      </div>
+
+      <!-- Detailed Add / Edit Sheet -->
+      <div class="sheet-backdrop" id="sheet-backdrop">
+        <div class="sheet">
+          <div class="sheet-handle"></div>
+          <h2 id="sheet-title">Add Detailed Expense</h2>
+          <div class="chip-row" id="sheet-cats"></div>
+          <input class="field" id="sheet-amount" type="number" step="0.01" min="0" placeholder="Amount (RM)" />
+          <div class="chip-row" id="sheet-quick-amts"></div>
+          <div class="chip-row" id="sheet-pay-methods">
+            <button class="chip selected" type="button" onclick="selectPayMethod('Cash', this)">💵 Cash</button>
+            <button class="chip" type="button" onclick="selectPayMethod('eWallet', this)">📱 eWallet</button>
+            <button class="chip" type="button" onclick="selectPayMethod('Card', this)">💳 Card</button>
+            <button class="chip" type="button" onclick="selectPayMethod('QR', this)">🔳 QR</button>
+          </div>
+          <input class="field" id="sheet-note" type="text" placeholder="Note (optional) e.g., Nasi lemak" />
+          <button class="save-btn" id="sheet-save">Add Expense</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Side Controls -->
+    <div class="side-panel">
+      <div class="panel-card">
+        <h2>App Icon (Pixel Adaptive)</h2>
+        <p>Emerald wallet with an upward savings spark. Click the icon to preview the app launch animation:</p>
+        <div style="display:flex;align-items:center;gap:14px">
+          <button class="app-icon-btn" onclick="playLaunchAnimation()" title="Click to launch Quick Budget">
+            <svg width="68" height="68" viewBox="0 0 96 96" fill="none">
+              <rect width="96" height="96" rx="26" fill="#0b6e4f"/>
+              <rect x="20" y="28" width="56" height="42" rx="12" fill="#ffffff"/>
+              <rect x="20" y="23" width="42" height="12" rx="6" fill="#c8eadc"/>
+              <rect x="52" y="42" width="26" height="16" rx="8" fill="#0b6e4f"/>
+              <circle cx="60" cy="50" r="3.8" fill="#c8eadc"/>
+              <path d="M28 58l8-8 6 5 8-8" stroke="#0b6e4f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <div style="font-size:12px;color:var(--muted);line-height:1.4">
+            <strong style="color:var(--text)">Quick Budget Icon</strong><br/>
+            Clean vector • Adapts to Material You shape & wallpaper
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h2>Material You Wallpaper Color</h2>
+        <p>Preview how your Pixel wallpaper theme colors the app and widget:</p>
+        <div class="palette-row">
+          <button class="swatch active" style="background:#0b6e4f" title="Sage Green" onclick="setAccent('#0b6e4f','#c8eadc','#063827','#eef6f2','#d4e6df', this)"></button>
+          <button class="swatch" style="background:#1a62a4" title="Pixel Blue" onclick="setAccent('#1a62a4','#d1e4ff','#001d36','#edf3fa','#d2e1f3', this)"></button>
+          <button class="swatch" style="background:#9c4146" title="Terracotta" onclick="setAccent('#9c4146','#ffdad9','#40000a','#f9f0f0','#ebd5d6', this)"></button>
+          <button class="swatch" style="background:#6750a4" title="Lavender" onclick="setAccent('#6750a4','#eaddff','#21005d','#f4f0fa','#e2daf1', this)"></button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h2>Auto-Detect Payments Test</h2>
+        <p>Simulates Android <code>NotificationListenerService</code> catching spending on-device (100% offline).</p>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button class="toggle-btn active" id="autodetect-toggle">Auto-Detect: ON</button>
+          <button class="toggle-btn" onclick="simulateNotification('GrabPay','food',12.5,'Nasi Lemak Corner')">🍜 Simulate GrabPay RM12.50</button>
+          <button class="toggle-btn" onclick="simulateNotification('ZUS Coffee','coffee',9.9,'ZUS Coffee')">☕ Simulate ZUS Coffee RM9.90</button>
+          <button class="toggle-btn" onclick="simulateNotification('PETRONAS','fuel',30,'PETRONAS Fuel')">⛽ Simulate PETRONAS RM30</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h2>Preview Controls</h2>
+        <p>Achievements are awarded once at the <strong>end of the day</strong>. Preview it anytime:</p>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button class="toggle-btn active" onclick="finishDay()">🕛 Simulate 00:00 Reset & Rewards</button>
+          <button class="toggle-btn" id="reset-demo">Reset Demo Data</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CATEGORIES = [
+      { id: 'food', label: 'Food', icon: '🍜', bg: 'rgba(239,108,0,0.16)', quick: [5, 10, 15, 20] },
+      { id: 'coffee', label: 'Coffee', icon: '☕', bg: 'rgba(109,76,65,0.18)', quick: [4, 8, 12, 16] },
+      { id: 'fuel', label: 'Fuel', icon: '⛽', bg: 'rgba(30,136,229,0.16)', quick: [10, 20, 30, 50] },
+      { id: 'transport', label: 'Transport', icon: '🚗', bg: 'rgba(0,137,123,0.16)', quick: [3, 5, 10, 20] },
+      { id: 'groceries', label: 'Groceries', icon: '🛒', bg: 'rgba(67,160,71,0.16)', quick: [15, 30, 50, 80] },
+      { id: 'bills', label: 'Bills', icon: '🧾', bg: 'rgba(245,124,0,0.16)', quick: [20, 50, 100, 150] },
+      { id: 'shopping', label: 'Shopping', icon: '🛍️', bg: 'rgba(233,30,99,0.14)', quick: [15, 30, 60, 100] },
+      { id: 'health', label: 'Health', icon: '💊', bg: 'rgba(0,151,167,0.16)', quick: [10, 25, 50, 100] },
+      { id: 'other', label: 'Other', icon: '📦', bg: 'rgba(142,36,170,0.16)', quick: [5, 10, 25, 50] },
+    ];
+
+    const STORE_KEY = 'quick_budget_fresh_v3';
+    let state = loadState();
+    let activeTab = 'today';
+    let lastTab = '';
+    let widgetWide = false;
+    let selectedCat = 'food';
+    let selectedPayMethod = 'Cash';
+    let editingId = null;
+    let toastTimer = null;
+
+    function loadState() {
+      try {
+        const s = JSON.parse(localStorage.getItem(STORE_KEY));
+        if (s) return s;
+      } catch {}
+      return {
+        onboarded: false,
+        dailyBudget: 50,
+        currency: 'RM',
+        dark: false,
+        savedBank: 0,
+        streak: 0,
+        autoDetect: false,
+        reminders: true,
+        advisory: true,
+        confettiOn: true,
+        profileName: '',
+        profileAvatar: '😎',
+        expenses: [],
+        quickLogs: [],
+        pendingQuickSuggest: null,
+      };
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function playLaunchAnimation() {
+      const splash = document.getElementById('launch-splash');
+      splash.classList.add('active');
+      activeTab = 'today';
+      setTimeout(() => {
+        render();
+        splash.classList.remove('active');
+      }, 620);
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+    }
+    function catById(id) { return CATEGORIES.find(c => c.id === id) || CATEGORIES[8]; }
+    function fmt(n) {
+      const cur = state.currency || 'RM';
+      const abs = Math.abs(n);
+      const s = Number.isInteger(abs) ? abs.toFixed(0) : abs.toFixed(2);
+      return (n < 0 ? `-${cur}` : cur) + s;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function showDuo(icon, title, desc, xp = '+50 XP') {
+      if (state.confettiOn === false) { showToast(`${icon} ${title}`); return; }
+      document.getElementById('duo-icon').textContent = icon;
+      document.getElementById('duo-title').textContent = title;
+      document.getElementById('duo-desc').textContent = desc;
+      document.getElementById('duo-xp').textContent = xp;
+      document.getElementById('duo-backdrop').classList.add('open');
+    }
+
+    function closeDuo() {
+      document.getElementById('duo-backdrop').classList.remove('open');
+    }
+
+    function celebrate(msg) {
+      showToast(msg);
+    }
+
+    function checkMidnightUnlock() {
+      const now = new Date();
+      const nextMidnight = new Date(now);
+      nextMidnight.setHours(24, 0, 0, 0);
+      const diffMs = Math.max(0, nextMidnight - now);
+      const hrs = Math.floor(diffMs / 3600000);
+      const mins = Math.floor((diffMs % 3600000) / 60000);
+      showToast(`⏳ Unlocks at 00:00 (${hrs}h ${mins}m left)`);
+    }
+
+    function finishDay() {
+      const spent = state.expenses.reduce((s, e) => s + Number(e.amount), 0);
+      const remaining = state.dailyBudget - spent;
+      if (remaining >= 0) {
+        state.streak = (state.streak || 0) + 1;
+        state.savedBank = (state.savedBank ?? 0) + remaining;
+        saveState();
+        render();
+        showDuo(
+          '🏆',
+          'Day Complete!',
+          `You saved ${fmt(remaining)} today! Streak extended to 🔥 ${state.streak} days.`,
+          `+${Math.max(25, Math.round(remaining * 2))} XP`
+        );
+      } else {
+        saveState();
+        render();
+        showDuo(
+          remaining < -100 ? '🪦' : '😭',
+          'Day Ended Over Budget',
+          `${fmt(remaining)} over today. Tomorrow is a fresh chance to redeem yourself!`,
+          '+0 XP'
+        );
+      }
+    }
+
+    function render() {
+      const ob = document.getElementById('onboarding-overlay');
+      if (ob) {
+        ob.classList.toggle('open', !state.onboarded);
+        const av = document.getElementById('ob-avatar-btn');
+        if (av) av.textContent = state.profileAvatar || '😎';
+      }
+      document.body.classList.toggle('dark', !!state.dark);
+      const titles = { today: 'Quick Budget', history: 'History', awards: 'Awards', settings: 'Settings', widget: 'Widget' };
+      document.getElementById('app-title').textContent = titles[activeTab] || 'Quick Budget';
+      ['today', 'history', 'awards', 'settings'].forEach(tab => {
+        document.getElementById('nav-' + tab).classList.toggle('active', tab === activeTab || (tab === 'settings' && activeTab === 'widget'));
+      });
+      document.getElementById('fab-add').style.display = activeTab === 'widget' ? 'none' : 'block';
+
+      const adBtn = document.getElementById('autodetect-toggle');
+      adBtn.textContent = state.autoDetect ? 'Auto-Detect: ON' : 'Auto-Detect: OFF';
+      adBtn.classList.toggle('active', !!state.autoDetect);
+
+      const spent = state.expenses.reduce((s, e) => s + Number(e.amount), 0);
+      const remaining = state.dailyBudget - spent;
+      const pct = state.dailyBudget > 0 ? Math.min(100, (spent / state.dailyBudget) * 100) : 0;
+      const isOver = remaining < 0;
+      const isWarn = !isOver && pct >= 80;
+      const overAmt = isOver ? Math.abs(remaining) : 0;
+      const mood =
+        overAmt > 500 ? '🚀' :
+        overAmt > 200 ? '🔥' :
+        overAmt > 100 ? '🪦' :
+        overAmt > 50  ? '💀' :
+        overAmt > 20  ? '😭' :
+        isOver        ? '🥵' :
+        pct >= 100    ? '😅' :
+        pct >= 80     ? '😬' :
+        pct >= 45     ? '🙂' : '😎';
+      const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+      const cheerMsg =
+        overAmt > 500 ? pick([
+          'Budget left Earth\'s orbit. Send help.',
+          'At this point you\'re sponsoring the whole economy.',
+          'Achievement unlocked: Absolute Legend (derogatory).'
+        ]) :
+        overAmt > 200 ? pick([
+          'Everything is fine. This is totally fine. 🔥',
+          'Did you just buy a small island?',
+          'Even your accountant just blocked your number.'
+        ]) :
+        overAmt > 100 ? pick([
+          'RIP budget. Should we start a GoFundMe?',
+          'Congrats! You turned a daily budget into a high score.',
+          'At this point your bank app is probably crying too.'
+        ]) :
+        overAmt > 50  ? pick([
+          'Your wallet just packed its bags and left.',
+          'I hope whatever you bought came with free regret.',
+          'Budget? Never met her.'
+        ]) :
+        overAmt > 20  ? pick([
+          'Bold strategy spending money you didn\'t budget!',
+          'That RM50 limit tried its best, bless its heart.',
+          'Hope those carbs were worth the financial plot twist.'
+        ]) :
+        isOver        ? pick([
+          'Technically we call that a learning experience.',
+          'Ah yes, the "treat yourself" tax strikes again.',
+          'Over budget? Nah, just generously rounding up.'
+        ]) :
+        pct >= 80     ? 'Walking a tightrope right now!' :
+        'Keep it up! You got this!';
+      const tipText =
+        overAmt > 500 ? `<strong>SOS Alert:</strong> ${fmt(remaining)}. ${pick([
+          'Bro. Are you paying rent every hour?',
+          'Your budget has officially achieved escape velocity.',
+          'This app is now just a high-score tracker for bad decisions.'
+        ])}` :
+        overAmt > 200 ? `<strong>Red Alert:</strong> ${fmt(remaining)}. ${pick([
+          'This is no longer a budget — it\'s a donation drive.',
+          'Uninstall shopping apps. Right now. I\'m serious.',
+          'Your future self just sent a very angry text.'
+        ])}` :
+        overAmt > 100 ? `<strong>Wallet Alert:</strong> ${fmt(remaining)}. ${pick([
+          'Even instant noodles are judging you right now.',
+          'Your budget didn\'t just break — it evaporated.',
+          'Please put the phone down and back away from the eWallet.'
+        ])}` :
+        overAmt > 50  ? `<strong>Daily Tip:</strong> ${fmt(remaining)} over. ${pick([
+          'Impressive speedrun — maybe hide your card?',
+          'Who needs savings when you have vibes and receipts?',
+          'Financial advisor recommendation: unplug the Wi-Fi.'
+        ])}` :
+        overAmt > 20  ? `<strong>Daily Tip:</strong> ${fmt(remaining)} over. ${pick([
+          'Treat yourself tomorrow… to plain water.',
+          'Good news: your spending skills are elite. Bad news: literally everything else.',
+          'Fun fact: staying home costs RM0.'
+        ])}` :
+        isOver        ? `<strong>Daily Tip:</strong> ${fmt(remaining)} over. ${pick([
+          'Oops, guess that budget was just a suggestion.',
+          'Small oopsie, big character development.',
+          'Tomorrow is a brand new chance to pretend today didn\'t happen.'
+        ])}` :
+        remaining > 0 ? `<strong>Savings Tip:</strong> ${fmt(remaining)} left today. Move it to savings so it grows!` :
+        `<strong>Daily Tip:</strong> Exactly RM0 left. Living on the edge!`;
+
+      const container = document.getElementById('screen-content');
+      const tabChanged = lastTab !== activeTab;
+      if (tabChanged) {
+        container.classList.remove('tab-enter');
+        void container.offsetWidth;
+        container.classList.add('tab-enter');
+        lastTab = activeTab;
+      } else {
+        container.classList.remove('tab-enter');
+      }
+
+      if (activeTab === 'today') {
+        const listHtml = state.expenses.length === 0
+          ? `<div class="empty">No spending yet today!<br/>Tap any Quick Log tile above.</div>`
+          : state.expenses.map(e => {
+              const c = catById(e.category);
+              const t = new Date(e.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+              const m = e.method ? ` • ${e.method}` : '';
+              return `
+                <div class="expense-item" data-expense-id="${e.id}" onclick="openEdit('${e.id}')">
+                  <div class="cat-icon" style="background:${c.bg}">${c.icon}</div>
+                  <div class="expense-info">
+                    <div class="expense-title">${escapeHtml(e.note || c.label)}</div>
+                    <div class="expense-sub">${c.label}${m} • ${t}</div>
+                  </div>
+                  <div class="expense-amt">${fmt(e.amount)}</div>
+                  <button class="del-btn" title="Delete" onclick="event.stopPropagation(); deleteExpense('${e.id}')">🗑</button>
+                </div>`;
+            }).join('');
+
+        container.innerHTML = `
+          <div class="budget-card ${isOver ? 'over' : ''}">
+            <div class="budget-top">
+              <span>${isOver ? 'Over budget today' : 'Left today'}</span>
+              <button class="edit-budget-btn" onclick="editBudget()">✎ Budget: ${fmt(state.dailyBudget)}</button>
+            </div>
+            <div class="mood-row">
+              <div class="remaining">${fmt(remaining)}</div>
+              <div class="mood-emoji" onclick="celebrate('${cheerMsg.replace(/'/g, "\\'")}')">${mood}</div>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill ${isOver ? 'over' : isWarn ? 'warn' : ''}" style="width:${pct}%"></div>
+            </div>
+            <div class="budget-meta">
+              <span>Spent: ${fmt(spent)}</span>
+              <span class="streak-pill">🔥 ${state.streak || 0}-day streak</span>
+            </div>
+          </div>
+
+          ${state.advisory !== false ? `
+          <div class="advisory">
+            <div style="font-size:20px">${overAmt > 50 ? '🤡' : isOver ? '🙃' : remaining > 0 ? '💡' : '😅'}</div>
+            <div style="flex:1">${tipText}</div>
+            ${remaining > 0 ? `<button class="chip selected" style="border:none;white-space:nowrap" onclick="transferToSavings(${remaining})">Save ${fmt(remaining)}</button>` : ''}
+          </div>` : ''}
+
+          ${state.pendingQuickSuggest ? `
+          <div class="advisory" style="border-color:var(--primary)">
+            <div style="font-size:20px">${catById(state.pendingQuickSuggest.category).icon}</div>
+            <div style="flex:1">
+              <strong>Add to Quick Log?</strong> Pin <strong>${escapeHtml(state.pendingQuickSuggest.label)} ${fmt(state.pendingQuickSuggest.amount)}</strong> for 1-tap logging.
+            </div>
+            <button class="chip selected" style="border:none;white-space:nowrap" onclick="acceptQuickSuggest()">Pin</button>
+            <button class="del-btn" title="Dismiss" onclick="dismissQuickSuggest()">✕</button>
+          </div>` : ''}
+
+          <div class="section-title">
+            <span>Quick Log</span>
+            <span style="font-size:11px;color:var(--muted);font-weight:600">${(state.quickLogs || []).length ? '1-tap instant add' : 'Personalized'}</span>
+          </div>
+          ${(state.quickLogs || []).length === 0
+            ? `<div class="empty">No Quick Log shortcuts yet.<br/>Tap <strong>+ Add</strong> below and we'll suggest shortcuts for you!</div>`
+            : `<div class="cat-grid">
+                ${(state.quickLogs || []).map((q, idx) => {
+                  const c = catById(q.category);
+                  return `
+                  <div class="cat-tile" style="position:relative" onclick="quickTapAddItem(${idx})">
+                    <button type="button" onclick="event.stopPropagation();removeQuickLog(${idx})" title="Remove" style="position:absolute;top:4px;right:4px;border:none;background:transparent;color:var(--muted);font-size:11px;cursor:pointer;padding:2px 4px">✕</button>
+                    <div class="cat-icon" style="background:${c.bg}">${c.icon}</div>
+                    <span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(q.label)}</span>
+                    <span style="font-size:10.5px;color:var(--muted)">${fmt(q.amount)}</span>
+                  </div>`;
+                }).join('')}
+              </div>`}
+
+          <div class="section-title">
+            <span>Today's Expenses</span>
+            <span style="font-size:11px;color:var(--muted)">${state.expenses.length} item${state.expenses.length === 1 ? '' : 's'}</span>
+          </div>
+          ${listHtml}
+        `;
+      } else if (activeTab === 'history') {
+        container.innerHTML = `
+          <div class="section-title" style="margin-top:6px">
+            <span style="color:var(--primary)">Today</span>
+            <span>${fmt(spent)}</span>
+          </div>
+          ${state.expenses.length === 0
+            ? `<div class="empty">No history yet.</div>`
+            : state.expenses.map(e => {
+                const c = catById(e.category);
+                const t = new Date(e.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                return `
+                  <div class="expense-item" data-expense-id="${e.id}" onclick="openEdit('${e.id}')">
+                    <div class="cat-icon" style="background:${c.bg}">${c.icon}</div>
+                    <div class="expense-info">
+                      <div class="expense-title">${escapeHtml(e.note || c.label)}</div>
+                      <div class="expense-sub">${c.label}${e.method ? ' • ' + e.method : ''} • Today, ${t}</div>
+                    </div>
+                    <div class="expense-amt">${fmt(e.amount)}</div>
+                    <button class="del-btn" onclick="event.stopPropagation(); deleteExpense('${e.id}')">🗑</button>
+                  </div>`;
+              }).join('')}
+        `;
+      } else if (activeTab === 'awards') {
+        const hasCoffee = state.expenses.some(e => e.category === 'coffee');
+        const hasActivity = state.expenses.length >= 1;
+        const streakCount = state.streak || 0;
+        const savedToday = hasActivity ? Math.max(0, remaining) : 0;
+        const totalSaved = (state.savedBank ?? 0) + savedToday;
+        const badges = [
+          { icon: '🎯', name: 'First Log', desc: 'Log your first expense', unlocked: state.expenses.length >= 1 },
+          { icon: '💸', name: 'Smart Saver', desc: 'Log & stay under 50% of budget', unlocked: hasActivity && !isOver && pct <= 50 },
+          { icon: '🔥', name: '3-Day Streak', desc: 'On track 3 days in a row', unlocked: streakCount >= 3 },
+          { icon: '☕', name: 'Coffee Pro', desc: 'Enjoy coffee inside budget', unlocked: hasCoffee && !isOver },
+          { icon: '🛡️', name: 'Zero Overspend', desc: 'Finish a day >= RM0', unlocked: streakCount >= 1 },
+          { icon: '👑', name: 'Budget Master', desc: '3+ items & under limit', unlocked: state.expenses.length >= 3 && !isOver },
+        ];
+        const unlockedCount = badges.filter(b => b.unlocked).length;
+        const tiers = [
+          { min: 0, max: 50, name: 'Tier 1 • Starter', emoji: '🌱' },
+          { min: 50, max: 200, name: 'Tier 2 • Bronze Saver', emoji: '🥉' },
+          { min: 200, max: 500, name: 'Tier 3 • Silver Saver', emoji: '🥈' },
+          { min: 500, max: 1000, name: 'Tier 4 • Gold Saver', emoji: '🏆' },
+          { min: 1000, max: 1000, name: 'Tier 5 • Diamond Saver', emoji: '💎' },
+        ];
+        let tier = tiers[0];
+        for (const t of tiers) if (totalSaved >= t.min) tier = t;
+        const tierPct = totalSaved >= 1000 ? 100 : Math.min(100, ((totalSaved - tier.min) / (tier.max - tier.min)) * 100);
+        const nextText = totalSaved >= 1000 ? 'Max tier reached!' : `${fmt(tier.max - totalSaved)} more to next tier`;
+        const xp = unlockedCount * 50 + Math.round(totalSaved);
+        const savedDays = new Set();
+        if (!isOver && spent < state.dailyBudget && state.expenses.length > 0) savedDays.add(22);
+        const overDays = new Set();
+        if (isOver) overDays.add(22);
+        const dows = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+        // Dec 1, 2026 is a Tuesday -> 1 blank cell before day 1
+        let calCells = dows.map(d => `<div class="cal-dow">${d}</div>`).join('');
+        calCells += `<div class="cal-day empty"></div>`;
+        for (let d = 1; d <= 31; d++) {
+          const isToday = d === 22;
+          const cls = overDays.has(d) ? 'over' : savedDays.has(d) ? 'saved' : '';
+          const msg = isToday
+            ? `Today (Dec ${d}): ${isOver ? fmt(remaining) + ' over' : fmt(remaining) + ' left'}`
+            : overDays.has(d)
+              ? `Dec ${d}: Over budget`
+              : savedDays.has(d)
+                ? `Dec ${d}: Under budget & streak kept!`
+                : d < 22 ? `Dec ${d}: No data` : `Dec ${d}: Upcoming`;
+          calCells += `<div class="cal-day ${cls} ${isToday ? 'today' : ''}" onclick="showToast('${msg}')">${d}</div>`;
+        }
+
+        container.innerHTML = `
+          <div class="budget-card" style="margin-bottom:14px;text-align:center">
+            <div class="budget-top">
+              <span>Savings Tier</span>
+              <span class="streak-pill">🔥 ${streakCount}-day streak</span>
+            </div>
+            <div style="font-size:60px;margin:8px 0 4px;cursor:pointer" onclick="showDuo('${tier.emoji}','${tier.name}','${fmt(totalSaved)} total saved toward your goal!','+${xp} XP')">${tier.emoji}</div>
+            <div style="font-size:20px;font-weight:800">${tier.name}</div>
+            <div style="font-size:12px;opacity:0.85;margin:4px 0 12px">${fmt(totalSaved)} total saved (${fmt(savedToday)} today) • ${xp} XP<br/>${nextText}</div>
+            <div class="progress-track"><div class="progress-fill" style="width:${tierPct}%"></div></div>
+            <button class="edit-budget-btn" style="margin-top:12px;padding:7px 14px" onclick="checkMidnightUnlock()">🕛 Unlocks at 00:00 (New Day)</button>
+          </div>
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:14px;margin-bottom:14px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+              <span style="font-size:13px;font-weight:700">December 2026</span>
+              <span style="font-size:11px;color:var(--muted);font-weight:600">🔥 ${streakCount}-day streak</span>
+            </div>
+            <div class="cal-grid">${calCells}</div>
+            <div style="display:flex;justify-content:center;gap:12px;margin-top:10px;font-size:10.5px;color:var(--muted)">
+              <span>🟢 Saved</span><span>🔴 Over</span><span>⭕ Today</span>
+            </div>
+          </div>
+          <div class="badge-grid">
+            ${badges.map(b => `
+              <div class="badge-card ${b.unlocked ? 'unlocked' : 'locked'}" onclick="if(${b.unlocked}) showDuo('${b.icon}','${b.name}','${b.desc}','+50 XP')">
+                <div class="badge-icon">${b.icon}</div>
+                <div class="badge-name">${b.name}</div>
+                <div class="badge-desc">${b.desc}</div>
+              </div>`).join('')}
+          </div>
+        `;
+      } else if (activeTab === 'settings') {
+        const currency = state.currency || 'RM';
+        const sarcasm = state.sarcasm || 'Savage';
+        const summaryTime = state.summaryTime || '00:00';
+        const resetDay = state.resetDay || 'Monday';
+        container.innerHTML = `
+          <div class="budget-card" style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+            <div style="font-size:34px;width:52px;height:52px;border-radius:999px;background:rgba(255,255,255,0.45);display:flex;align-items:center;justify-content:center;cursor:pointer" onclick="cycleAvatar()">${state.profileAvatar || '😎'}</div>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:17px;font-weight:800">${escapeHtml(state.profileName || 'Pixel User')}</div>
+              <div style="font-size:11.5px;opacity:0.85">Daily budget: ${fmt(state.dailyBudget)} • On-device</div>
+            </div>
+            <button class="edit-budget-btn" onclick="editProfile()">Edit</button>
+          </div>
+
+          <div class="section-title" style="margin-top:6px"><span>Budget & Currency</span></div>
+          <div class="expense-item" onclick="editBudget()">
+            <div class="cat-icon" style="background:rgba(11,110,79,0.16)">💰</div>
+            <div class="expense-info"><div class="expense-title">Daily Budget Limit</div><div class="expense-sub">Tap to change your daily target</div></div>
+            <span style="font-weight:700;font-size:13px">${fmt(state.dailyBudget)}</span>
+          </div>
+          <div class="expense-item" onclick="cycleSetting('currency',['RM','USD','SGD','EUR'],'Currency')">
+            <div class="cat-icon" style="background:rgba(30,136,229,0.16)">💱</div>
+            <div class="expense-info"><div class="expense-title">Currency</div><div class="expense-sub">Display symbol for amounts</div></div>
+            <div class="chip selected" style="border:none">${currency}</div>
+          </div>
+          <div class="expense-item" onclick="cycleSetting('resetDay',['Monday','Sunday','1st of Month'],'Reset Day')">
+            <div class="cat-icon" style="background:rgba(0,137,123,0.16)">📅</div>
+            <div class="expense-info"><div class="expense-title">Weekly Reset Day</div><div class="expense-sub">When savings stats roll over</div></div>
+            <span style="font-weight:700;font-size:12px;color:var(--primary)">${resetDay}</span>
+          </div>
+
+          <div class="section-title"><span>Appearance & Tone</span></div>
+          <div class="expense-item" onclick="state.dark=!state.dark;saveState();render()">
+            <div class="cat-icon" style="background:rgba(103,80,164,0.16)">🌓</div>
+            <div class="expense-info"><div class="expense-title">Dark Mode</div><div class="expense-sub">${state.dark ? 'Dark theme enabled' : 'Light theme enabled'}</div></div>
+            <div class="chip ${state.dark ? 'selected' : ''}" style="border:none">${state.dark ? 'ON' : 'OFF'}</div>
+          </div>
+          <div class="expense-item" onclick="cycleSetting('sarcasm',['Off','Mild','Savage'],'Sarcasm Level')">
+            <div class="cat-icon" style="background:rgba(239,108,0,0.16)">😏</div>
+            <div class="expense-info"><div class="expense-title">Sarcasm Level</div><div class="expense-sub">Tone for over-budget tips</div></div>
+            <div class="chip selected" style="border:none">${sarcasm}</div>
+          </div>
+
+          <div class="section-title"><span>Notifications</span></div>
+          <div class="expense-item" onclick="state.autoDetect=!state.autoDetect;saveState();render()">
+            <div class="cat-icon" style="background:rgba(30,136,229,0.16)">🔔</div>
+            <div class="expense-info"><div class="expense-title">Auto-Detect Payments</div><div class="expense-sub">Wallet, TNG, GrabPay, MAE, Octo, Wise</div></div>
+            <div class="chip ${state.autoDetect ? 'selected' : ''}" style="border:none">${state.autoDetect ? 'ON' : 'OFF'}</div>
+          </div>
+          <div class="expense-item" onclick="state.reminders=!(state.reminders!==false);saveState();render()">
+            <div class="cat-icon" style="background:rgba(239,108,0,0.16)">⏰</div>
+            <div class="expense-info"><div class="expense-title">Daily Reminder</div><div class="expense-sub">Nudge if nothing is logged</div></div>
+            <div class="chip ${state.reminders !== false ? 'selected' : ''}" style="border:none">${state.reminders !== false ? 'ON' : 'OFF'}</div>
+          </div>
+          <div class="expense-item" onclick="showToast('🕛 Rewards auto-unlock at 00:00 for tomorrow!')">
+            <div class="cat-icon" style="background:rgba(142,36,170,0.16)">🕛</div>
+            <div class="expense-info"><div class="expense-title">End-of-Day Reset</div><div class="expense-sub">Unlocks automatically at 00:00</div></div>
+            <span style="font-weight:700;font-size:12px;color:var(--primary)">${summaryTime}</span>
+          </div>
+
+          <div class="section-title"><span>Add-Ons & Features</span></div>
+          <div class="expense-item" onclick="activeTab='widget';render()">
+            <div class="cat-icon" style="background:rgba(11,110,79,0.16)">🧩</div>
+            <div class="expense-info"><div class="expense-title">Home Screen Widget</div><div class="expense-sub">Preview & resize 2×2 or 4×2 Pixel widget</div></div>
+            <span style="font-weight:700;font-size:13px;color:var(--primary)">Open →</span>
+          </div>
+          <div class="expense-item" onclick="state.advisory=!(state.advisory!==false);saveState();render()">
+            <div class="cat-icon" style="background:rgba(0,137,123,0.16)">💡</div>
+            <div class="expense-info"><div class="expense-title">Savings Advisory</div><div class="expense-sub">Daily tip to transfer leftover budget</div></div>
+            <div class="chip ${state.advisory !== false ? 'selected' : ''}" style="border:none">${state.advisory !== false ? 'ON' : 'OFF'}</div>
+          </div>
+          <div class="expense-item" onclick="state.confettiOn=!(state.confettiOn!==false);saveState();render()">
+            <div class="cat-icon" style="background:rgba(236,64,122,0.16)">🏆</div>
+            <div class="expense-info"><div class="expense-title">Achievement Popups</div><div class="expense-sub">End-of-day reward card & XP</div></div>
+            <div class="chip ${state.confettiOn !== false ? 'selected' : ''}" style="border:none">${state.confettiOn !== false ? 'ON' : 'OFF'}</div>
+          </div>
+
+          <div class="section-title"><span>Privacy & Data</span></div>
+          <div class="expense-item" onclick="showToast('🛡️ 100% on-device • No ads • Data stays on Pixel')">
+            <div class="cat-icon" style="background:rgba(11,110,79,0.16)">🛡️</div>
+            <div class="expense-info"><div class="expense-title">On-Device Storage</div><div class="expense-sub">No cloud, no ads, no bank logins</div></div>
+            <span style="font-size:11px;font-weight:700;color:var(--primary)">Active</span>
+          </div>
+          <div class="expense-item" onclick="exportBackup()">
+            <div class="cat-icon" style="background:rgba(142,36,170,0.16)">📤</div>
+            <div class="expense-info"><div class="expense-title">Export Backup (JSON)</div><div class="expense-sub">Download your history locally</div></div>
+          </div>
+          <div class="expense-item" onclick="clearTodayExpenses()">
+            <div class="cat-icon" style="background:rgba(179,38,30,0.14)">🧹</div>
+            <div class="expense-info"><div class="expense-title" style="color:var(--error)">Clear Today's Expenses</div><div class="expense-sub">Start today fresh at ${fmt(state.dailyBudget)}</div></div>
+          </div>
+
+          <div style="text-align:center;font-size:11px;color:var(--muted);margin-top:10px">
+            Quick Budget v1.0.0 • Built for Google Pixel
+          </div>
+        `;
+      } else if (activeTab === 'widget') {
+        container.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:2px 0 12px">
+            <button class="chip" style="border:none" onclick="activeTab='settings';render()">← Settings</button>
+            <div style="display:flex;gap:6px">
+              <button class="chip ${!widgetWide ? 'selected' : ''}" style="border:none" onclick="widgetWide=false;render()">2×2 Compact</button>
+              <button class="chip ${widgetWide ? 'selected' : ''}" style="border:none" onclick="widgetWide=true;render()">4×2 Wide</button>
+            </div>
+          </div>
+          <div style="background:linear-gradient(145deg, var(--primary-container), var(--surface-low));border-radius:26px;padding:24px 16px;border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;gap:18px">
+            <div class="widget ${widgetWide ? 'wide' : ''} ${isOver ? 'over' : ''}">
+              <div class="widget-top">
+                <span>${isOver ? 'Over budget' : 'Left today'}</span>
+                <button class="widget-add" title="Quick add expense" onclick="openAdd('food')">+</button>
+              </div>
+              <div class="widget-val">${fmt(remaining)}</div>
+              <div class="widget-track">
+                <div class="widget-fill" style="width:${pct}%"></div>
+              </div>
+              <div class="widget-summary">
+                <span>Spent ${fmt(spent)}</span>
+                <span>Budget ${fmt(state.dailyBudget)}</span>
+              </div>
+            </div>
+            <div style="font-size:12px;color:var(--muted);text-align:center;max-width:260px;line-height:1.4">
+              Tap <strong>+</strong> on the widget to open Quick Add directly, or switch between <strong>2×2</strong> and <strong>4×2</strong> above.
+            </div>
+          </div>
+          <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
+            <div class="expense-item" onclick="widgetWide=false;render()">
+              <div class="cat-icon" style="background:rgba(11,110,79,0.14)">◻️</div>
+              <div class="expense-info"><div class="expense-title">2×2 Compact</div><div class="expense-sub">Remaining balance, progress bar & + button</div></div>
+            </div>
+            <div class="expense-item" onclick="widgetWide=true;render()">
+              <div class="cat-icon" style="background:rgba(30,136,229,0.14)">▭</div>
+              <div class="expense-info"><div class="expense-title">4×2 Wide</div><div class="expense-sub">Adds Spent & Daily Budget summary row</div></div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function renderSheetChips() {
+      document.getElementById('sheet-cats').innerHTML = CATEGORIES.map(c =>
+        `<button class="chip ${c.id === selectedCat ? 'selected' : ''}" onclick="selectedCat='${c.id}';renderSheetChips()">${c.icon} ${c.label}</button>`
+      ).join('');
+      const c = catById(selectedCat);
+      document.getElementById('sheet-quick-amts').innerHTML = c.quick.map(v =>
+        `<button class="chip" onclick="document.getElementById('sheet-amount').value=${v}">RM${v}</button>`
+      ).join('');
+    }
+
+    function selectPayMethod(method, btn) {
+      selectedPayMethod = method;
+      document.querySelectorAll('#sheet-pay-methods .chip').forEach(ch => ch.classList.remove('selected'));
+      if (btn) btn.classList.add('selected');
+    }
+
+    function quickTapAddItem(idx) {
+      const q = (state.quickLogs || [])[idx];
+      if (!q) return;
+      const c = catById(q.category);
+      state.expenses.unshift({ id: String(Date.now()), category: q.category, amount: q.amount, method: 'Quick', note: q.label, time: new Date().toISOString() });
+      saveState(); render();
+      const spent = state.expenses.reduce((s, e) => s + Number(e.amount), 0);
+      spent <= state.dailyBudget ? showToast(`${c.icon} Added ${fmt(q.amount)} ${q.label}!`) : showToast(`${c.icon} Added ${fmt(q.amount)} (Over budget)`);
+    }
+
+    function acceptQuickSuggest() {
+      const s = state.pendingQuickSuggest;
+      if (!s) return;
+      state.quickLogs = state.quickLogs || [];
+      const exists = state.quickLogs.some(q => q.category === s.category && q.amount === s.amount && q.label === s.label);
+      if (!exists) state.quickLogs.push(s);
+      state.pendingQuickSuggest = null;
+      saveState(); render();
+      showToast(`📌 Pinned "${s.label}" to Quick Log!`);
+    }
+
+    function dismissQuickSuggest() {
+      state.pendingQuickSuggest = null;
+      saveState(); render();
+    }
+
+    function removeQuickLog(idx) {
+      state.quickLogs = (state.quickLogs || []).filter((_, i) => i !== idx);
+      saveState(); render();
+      showToast('Removed from Quick Log');
+    }
+
+    function quickTapAdd(catId) {
+      const c = catById(catId);
+      const amount = c.quick[1] || c.quick[0];
+      state.expenses.unshift({ id: String(Date.now()), category: c.id, amount, method: 'Quick', note: c.label, time: new Date().toISOString() });
+      saveState(); render();
+      const spent = state.expenses.reduce((s, e) => s + Number(e.amount), 0);
+      spent <= state.dailyBudget ? celebrate(`${c.icon} Added ${fmt(amount)} ${c.label}!`) : showToast(`${c.icon} Added ${fmt(amount)} (Over budget)`);
+    }
+
+    function transferToSavings(amount) {
+      if (amount <= 0) return;
+      state.savedBank = (state.savedBank ?? 0) + amount;
+      state.expenses.unshift({ id: String(Date.now()), category: 'other', amount, method: 'Bank', note: 'Transferred to Savings', time: new Date().toISOString() });
+      saveState(); render();
+      showDuo('🏦', 'Target Achieved!', `Saved ${fmt(amount)}! Total bank: ${fmt(state.savedBank)}`, '+50 XP');
+    }
+
+    function openAdd(cat = 'food') {
+      editingId = null; selectedCat = cat;
+      document.getElementById('sheet-title').textContent = 'Add Detailed Expense';
+      document.getElementById('sheet-save').textContent = 'Add Expense';
+      document.getElementById('sheet-amount').value = '';
+      document.getElementById('sheet-note').value = '';
+      renderSheetChips();
+      document.getElementById('sheet-backdrop').classList.add('open');
+    }
+
+    function openEdit(id) {
+      const item = state.expenses.find(e => e.id === id);
+      if (!item) return;
+      editingId = id; selectedCat = item.category;
+      document.getElementById('sheet-title').textContent = 'Edit Expense';
+      document.getElementById('sheet-save').textContent = 'Save Changes';
+      document.getElementById('sheet-amount').value = item.amount;
+      document.getElementById('sheet-note').value = item.note;
+      renderSheetChips();
+      document.getElementById('sheet-backdrop').classList.add('open');
+    }
+
+    function deleteExpense(id) {
+      const el = document.querySelector(`[data-expense-id="${id}"]`);
+      const done = () => { state.expenses = state.expenses.filter(e => e.id !== id); saveState(); render(); };
+      if (el) { el.classList.add('removing'); setTimeout(done, 230); } else done();
+    }
+
+    function editBudget() {
+      const num = parseFloat(prompt('Set daily budget (RM):', state.dailyBudget));
+      if (!isNaN(num) && num > 0) { state.dailyBudget = num; saveState(); render(); }
+    }
+
+    function pickOnboardingAvatar(emoji, btn) {
+      state.profileAvatar = emoji;
+      document.querySelectorAll('.ob-avatar-pick').forEach(el => el.classList.remove('selected'));
+      if (btn) btn.classList.add('selected');
+    }
+
+    function cycleOnboardingAvatar() {
+      cycleAvatar();
+    }
+
+    const GUIDE_STEPS = [
+      {
+        icon: '⚡',
+        title: '1-Tap Quick Log',
+        desc: 'Tap any category tile on Today to log instantly. Need a custom amount, payment method, or note? Tap the + Add button.',
+      },
+      {
+        icon: '🏆',
+        title: 'Save, Streak & Tier Up',
+        desc: 'Keep budget left over to grow your Savings Bank and unlock Bronze, Silver, Gold, and Diamond tiers. Daily rewards unlock at 00:00!',
+      },
+      {
+        icon: '🧩',
+        title: 'Widget & Auto-Detect',
+        desc: 'Open Settings → Home Screen Widget to preview the resizable 2×2 or 4×2 Pixel widget, and toggle Auto-Detect for bank & eWallet alerts.',
+      },
+    ];
+    let guideStep = 0;
+
+    function openGuide() {
+      guideStep = 0;
+      renderGuideStep();
+      document.getElementById('guide-overlay').classList.add('open');
+    }
+
+    function renderGuideStep() {
+      const s = GUIDE_STEPS[guideStep];
+      const body = document.getElementById('guide-step-body');
+      body.style.opacity = '0';
+      body.style.transform = 'translateX(12px)';
+      setTimeout(() => {
+        body.innerHTML = `
+          <div style="width:68px;height:68px;margin:0 auto 12px;border-radius:999px;background:var(--primary-container);display:flex;align-items:center;justify-content:center;font-size:34px">${s.icon}</div>
+          <div style="font-size:19px;font-weight:800;margin-bottom:6px">${s.title}</div>
+          <div style="font-size:12.5px;color:var(--muted);line-height:1.45">${s.desc}</div>
+        `;
+        body.style.transition = 'all 0.24s cubic-bezier(0.16, 1, 0.3, 1)';
+        body.style.opacity = '1';
+        body.style.transform = 'translateX(0)';
+      }, 60);
+      document.getElementById('guide-dots').innerHTML = GUIDE_STEPS.map((_, i) =>
+        `<div class="guide-dot ${i === guideStep ? 'active' : ''}"></div>`
+      ).join('');
+      document.getElementById('guide-next-btn').textContent =
+        guideStep === GUIDE_STEPS.length - 1 ? 'Got It! Let\'s Go' : 'Next →';
+    }
+
+    function nextGuideStep() {
+      if (guideStep < GUIDE_STEPS.length - 1) {
+        guideStep++;
+        renderGuideStep();
+      } else {
+        closeGuide();
+      }
+    }
+
+    function closeGuide() {
+      document.getElementById('guide-overlay').classList.remove('open');
+      showToast(`👋 Welcome, ${state.profileName}!`);
+    }
+
+    function clearObError() {
+      const err = document.getElementById('ob-error');
+      if (err) { err.style.display = 'none'; err.textContent = ''; }
+    }
+
+    function completeOnboarding() {
+      const nameVal = document.getElementById('ob-name').value.trim();
+      const budgetVal = parseFloat(document.getElementById('ob-budget').value);
+      const err = document.getElementById('ob-error');
+      if (!nameVal) {
+        err.textContent = 'Please enter your name to continue.';
+        err.style.display = 'block';
+        document.getElementById('ob-name').focus();
+        return;
+      }
+      if (isNaN(budgetVal) || budgetVal <= 0) {
+        err.textContent = 'Please enter a valid daily budget above 0.';
+        err.style.display = 'block';
+        document.getElementById('ob-budget').focus();
+        return;
+      }
+      clearObError();
+      state.profileName = nameVal;
+      state.dailyBudget = budgetVal;
+      state.onboarded = true;
+      saveState();
+      render();
+      openGuide();
+    }
+
+    function cycleAvatar() {
+      const list = ['😎', '🦊', '🐼', '🚀', '🦉', '🌟'];
+      state.profileAvatar = list[(list.indexOf(state.profileAvatar || '😎') + 1) % list.length];
+      saveState(); render();
+    }
+
+    function cycleSetting(key, options, label) {
+      const cur = state[key] || options[0];
+      const next = options[(options.indexOf(cur) + 1) % options.length];
+      state[key] = next;
+      saveState();
+      render();
+      showToast(`${label}: ${next}`);
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'quick-budget-backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('📤 Downloaded quick-budget-backup.json');
+    }
+
+    function clearTodayExpenses() {
+      if (state.expenses.length === 0) { showToast('Nothing to clear today!'); return; }
+      if (confirm('Clear all of today\'s expenses?')) {
+        state.expenses = [];
+        saveState();
+        render();
+        showToast('🧹 Today cleared — fresh start!');
+      }
+    }
+
+    function editProfile() {
+      const name = prompt('Your display name:', state.profileName || 'Pixel User');
+      if (name && name.trim()) { state.profileName = name.trim(); saveState(); render(); showToast(`👋 Hi, ${state.profileName}!`); }
+    }
+
+    function simulateNotification(app, category, amount, note) {
+      if (!state.autoDetect) { showToast('🔕 Auto-detect is OFF'); return; }
+      state.expenses.unshift({ id: String(Date.now()), category, amount, method: app, note: `${note} (Auto)`, time: new Date().toISOString() });
+      saveState(); render();
+      const spent = state.expenses.reduce((s, e) => s + Number(e.amount), 0);
+      spent <= state.dailyBudget ? celebrate(`🔔 ${app}: ${fmt(amount)} logged!`) : showToast(`🔔 ${app}: ${fmt(amount)} (Over budget)`);
+    }
+
+    function setAccent(primary, container, onContainer, widgetBg, widgetTrack, btn) {
+      const r = document.documentElement.style;
+      r.setProperty('--primary', primary);
+      r.setProperty('--primary-container', container);
+      r.setProperty('--on-primary-container', onContainer);
+      r.setProperty('--widget-bg', widgetBg);
+      r.setProperty('--widget-track', widgetTrack);
+      document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    document.getElementById('sheet-save').onclick = () => {
+      const amount = parseFloat(document.getElementById('sheet-amount').value);
+      if (isNaN(amount) || amount <= 0) return;
+      const note = document.getElementById('sheet-note').value.trim();
+      if (editingId) {
+        state.expenses = state.expenses.map(e => e.id === editingId ? { ...e, category: selectedCat, amount, method: selectedPayMethod, note } : e);
+      } else {
+        state.expenses.unshift({ id: String(Date.now()), category: selectedCat, amount, method: selectedPayMethod, note, time: new Date().toISOString() });
+      }
+      saveState();
+      document.getElementById('sheet-backdrop').classList.remove('open');
+      if (!editingId) {
+        const c = catById(selectedCat);
+        const label = note || c.label;
+        state.quickLogs = state.quickLogs || [];
+        const alreadyPinned = state.quickLogs.some(q => q.category === selectedCat && q.amount === amount && q.label === label);
+        if (!alreadyPinned) {
+          state.pendingQuickSuggest = { category: selectedCat, amount, label };
+        }
+        saveState();
+      }
+      render();
+      if (!editingId) {
+        const spent = state.expenses.reduce((s, e) => s + Number(e.amount), 0);
+        spent <= state.dailyBudget ? celebrate('🎉 Logged! Still under budget!') : showToast('⚠️ Over budget today');
+      }
+    };
+
+    document.getElementById('sheet-backdrop').onclick = e => { if (e.target.id === 'sheet-backdrop') e.currentTarget.classList.remove('open'); };
+    document.getElementById('fab-add').onclick = () => openAdd('food');
+    document.getElementById('theme-toggle').onclick = () => { state.dark = !state.dark; saveState(); render(); };
+    document.getElementById('autodetect-toggle').onclick = () => { state.autoDetect = !state.autoDetect; saveState(); render(); showToast(state.autoDetect ? '🔔 Auto-detect ON' : '🔕 Auto-detect OFF'); };
+    document.getElementById('reset-demo').onclick = () => { localStorage.removeItem(STORE_KEY); state = loadState(); render(); showToast('🔄 Demo reset'); };
+    ['today', 'history', 'awards', 'settings'].forEach(tab => {
+      document.getElementById('nav-' + tab).onclick = () => { activeTab = tab; render(); };
+    });
+
+    render();
+  </script>
+</body>
+</html>
