@@ -40,16 +40,6 @@
                 android:resource="@xml/quick_budget_widget_info" />
         </receiver>
 
-        <service
-            android:name=".PaymentNotificationListener"
-            android:exported="true"
-            android:label="Quick Budget Auto-Detect"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
-
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
