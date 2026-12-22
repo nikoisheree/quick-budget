@@ -95,8 +95,13 @@ class _MainShellState extends State<_MainShell> {
 
   void _listenToWidgetLaunches() {
     try {
-      HomeWidget.initiallyLaunchedFromHomeWidget().then(_handleWidgetUri);
-      HomeWidget.widgetClicked.listen(_handleWidgetUri);
+      HomeWidget.initiallyLaunchedFromHomeWidget()
+          .then(_handleWidgetUri)
+          .catchError((_) {});
+      HomeWidget.widgetClicked.listen(
+        _handleWidgetUri,
+        onError: (_) {},
+      );
     } catch (_) {
       // Safe no-op on non-Android platforms or during tests.
     }
