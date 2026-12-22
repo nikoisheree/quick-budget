@@ -33,6 +33,10 @@ jobs:
             flutter create --platforms=android --org com.example . --no-overwrite
             rm -f test/widget_test.dart
           fi
+          # Disable R8 minification so Room/WorkManager classes stay intact for home_widget
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/signingConfig = signingConfigs.getByName("debug")/signingConfig = signingConfigs.getByName("debug")\n            isMinifyEnabled = false\n            isShrinkResources = false/' android/app/build.gradle.kts
+          fi
 
       - name: Install dependencies
         run: flutter pub get

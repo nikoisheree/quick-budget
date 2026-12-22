@@ -1,0 +1,5 @@
+-keep class androidx.work.** { *; }
+-keep class androidx.room.** { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep class es.antonborri.home_widget.** { *; }
+-keep class com.example.quick_budget.** { *; }
