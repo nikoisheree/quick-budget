@@ -12,13 +12,18 @@ class BudgetCard extends StatelessWidget {
   final BudgetController controller;
   final VoidCallback onEditBudget;
 
+  String _mask(String text) => controller.blurBalances ? '••••' : text;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final isSavage = controller.sarcasmLevel == 'Savage';
     final progress = controller.progressToday;
     final remaining = controller.remainingToday;
     final isOver = controller.isOverBudget;
+    final pace = controller.budgetPace;
 
     final Color barColor = isOver
         ? colors.error
@@ -33,6 +38,23 @@ class BudgetCard extends StatelessWidget {
         ? colors.errorContainer.withAlpha(140)
         : colors.secondaryContainer.withAlpha(170);
 
+    final Color borderColor = isSavage
+        ? (isDark ? const Color(0xFFFF8A65) : const Color(0xFFD84315))
+            .withAlpha(isOver ? 160 : 120)
+        : (isOver ? colors.error : colors.primary).withAlpha(45);
+
+    final Color paceBg = switch (pace) {
+      BudgetPace.onTrack => colors.primary.withAlpha(32),
+      BudgetPace.tight => const Color(0xFFEF6C00).withAlpha(40),
+      BudgetPace.over => colors.error.withAlpha(36),
+    };
+    final Color paceFg = switch (pace) {
+      BudgetPace.onTrack => isDark ? colors.primary : colors.onPrimaryContainer,
+      BudgetPace.tight =>
+        isDark ? const Color(0xFFFFB74D) : const Color(0xFFC75100),
+      BudgetPace.over => colors.error,
+    };
+
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -42,11 +64,15 @@ class BudgetCard extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(28),
         border: Border.all(
-          color: (isOver ? colors.error : colors.primary).withAlpha(45),
+          color: borderColor,
+          width: isSavage ? 1.5 : 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: (isOver ? colors.error : colors.primary).withAlpha(24),
+            color: (isSavage
+                    ? const Color(0xFFD84315)
+                    : (isOver ? colors.error : colors.primary))
+                .withAlpha(24),
             blurRadius: 22,
             offset: const Offset(0, 8),
           ),
@@ -58,36 +84,69 @@ class BudgetCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Flexible(
-                  child: Text(
-                    isOver ? 'Over budget today' : 'Left today',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: isOver
-                          ? colors.onErrorContainer
-                          : colors.onPrimaryContainer,
-                      fontWeight: FontWeight.w600,
-                    ),
+                Expanded(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          isOver ? 'Over budget' : 'Left today',
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: isOver
+                                ? colors.onErrorContainer
+                                : colors.onPrimaryContainer,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: paceBg,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          controller.paceLabel,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: paceFg,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const Spacer(),
-                Flexible(
-                  child: TextButton.icon(
-                    onPressed: onEditBudget,
-                    icon: const Icon(Icons.edit_rounded, size: 16),
-                    label: Text(
-                      'Budget: ${controller.formatAmount(controller.dailyBudget)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: onEditBudget,
+                  icon: const Icon(Icons.edit_rounded, size: 15),
+                  label: Text(
+                    'Budget: ${_mask(controller.formatAmount(controller.dailyBudget))}',
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
                     ),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      foregroundColor: isOver
-                          ? colors.onErrorContainer
-                          : colors.onPrimaryContainer,
-                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    foregroundColor: isOver
+                        ? colors.onErrorContainer
+                        : colors.onPrimaryContainer,
                   ),
                 ),
               ],
@@ -97,23 +156,34 @@ class BudgetCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween<double>(end: remaining),
-                    duration: const Duration(milliseconds: 450),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, value, _) {
-                      return Text(
-                        controller.formatAmount(value),
-                        style: theme.textTheme.displayMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1,
-                          color: isOver
-                              ? colors.error
-                              : colors.onPrimaryContainer,
+                  child: controller.blurBalances
+                      ? Text(
+                          '••••',
+                          style: theme.textTheme.displayMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 2,
+                            color: isOver
+                                ? colors.error
+                                : colors.onPrimaryContainer,
+                          ),
+                        )
+                      : TweenAnimationBuilder<double>(
+                          tween: Tween<double>(end: remaining),
+                          duration: const Duration(milliseconds: 450),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, value, _) {
+                            return Text(
+                              controller.formatAmount(value),
+                              style: theme.textTheme.displayMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -1,
+                                color: isOver
+                                    ? colors.error
+                                    : colors.onPrimaryContainer,
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
                 ),
                 GestureDetector(
                   onTap: () {
@@ -170,13 +240,25 @@ class BudgetCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (controller.upcomingFixedBills > 0) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Effective left (after ${_mask(controller.formatAmount(controller.upcomingFixedBills))} bills): ${_mask(controller.formatAmount(controller.effectiveRemaining))}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: isOver
+                      ? colors.onErrorContainer
+                      : colors.onPrimaryContainer.withAlpha(215),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Flexible(
                   child: Text(
-                    'Spent: ${controller.formatAmount(controller.spentToday)}',
+                    'Spent: ${_mask(controller.formatAmount(controller.spentToday))}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(

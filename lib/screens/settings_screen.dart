@@ -25,6 +25,161 @@ class SettingsScreen extends StatelessWidget {
     onChanged(next);
   }
 
+  Future<void> _editFixedBills(BuildContext context) async {
+    final tc = TextEditingController(
+      text: controller.upcomingFixedBills == 0
+          ? ''
+          : controller.upcomingFixedBills.toStringAsFixed(
+              controller.upcomingFixedBills.truncateToDouble() ==
+                      controller.upcomingFixedBills
+                  ? 0
+                  : 2,
+            ),
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Upcoming Fixed Bills'),
+        content: TextField(
+          controller: tc,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+          ],
+          decoration: InputDecoration(
+            prefixText: '${controller.currency} ',
+            hintText: '0',
+            helperText: 'Subtracted from effective remaining & pace',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final raw = tc.text.trim();
+              final val = raw.isEmpty ? 0.0 : double.tryParse(raw);
+              if (val != null && val.isFinite && val >= 0) {
+                controller.setUpcomingFixedBills(val);
+                Navigator.of(ctx).pop();
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    tc.dispose();
+  }
+
+  Future<void> _exportEncryptedBackup(BuildContext context) async {
+    final passCtrl = TextEditingController();
+    final pass = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Encrypt Backup'),
+        content: TextField(
+          controller: passCtrl,
+          autofocus: true,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: 'Passphrase',
+            helperText: 'Used locally to encrypt your JSON backup',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(passCtrl.text),
+            child: const Text('Encrypt & Copy'),
+          ),
+        ],
+      ),
+    );
+    passCtrl.dispose();
+    if (pass == null || pass.trim().isEmpty || !context.mounted) return;
+    final envelope = controller.exportEncryptedBackup(pass);
+    await Clipboard.setData(ClipboardData(text: envelope));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('🔒 Encrypted backup copied to clipboard'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<void> _importEncryptedBackup(BuildContext context) async {
+    final dataCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Restore Encrypted Backup'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: dataCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Backup Payload',
+                  hintText: 'Paste encrypted backup text',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: passCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Passphrase'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Restore'),
+          ),
+        ],
+      ),
+    );
+    final payload = dataCtrl.text.trim();
+    final pass = passCtrl.text;
+    dataCtrl.dispose();
+    passCtrl.dispose();
+    if (ok != true || payload.isEmpty || pass.trim().isEmpty || !context.mounted) {
+      return;
+    }
+    final success = await controller.importEncryptedBackup(payload, pass);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            success
+                ? '✅ Backup restored!'
+                : '❌ Wrong passphrase or invalid backup payload',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   Future<void> _editName(BuildContext context) async {
     final tc = TextEditingController(text: controller.profileName);
     await showDialog<void>(
@@ -165,6 +320,47 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
         ),
+        if (!controller.backupReminderDismissed)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Card(
+              elevation: 0,
+              color: colors.secondaryContainer.withAlpha(160),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.backup_rounded,
+                      color: colors.onSecondaryContainer,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Pre-update tip: copy an encrypted backup before reinstalling or updating.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSecondaryContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _exportEncryptedBackup(context),
+                      child: const Text('Backup'),
+                    ),
+                    IconButton(
+                      tooltip: 'Dismiss reminder',
+                      onPressed: controller.dismissBackupReminder,
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         sectionTitle('Budget & Currency'),
         tile(
           icon: Icons.payments_rounded,
@@ -172,10 +368,25 @@ class SettingsScreen extends StatelessWidget {
           title: 'Daily Budget Limit',
           subtitle: 'Tap to change your daily target',
           trailing: Text(
-            controller.formatAmount(controller.dailyBudget),
+            controller.blurBalances
+                ? '••••'
+                : controller.formatAmount(controller.dailyBudget),
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           onTap: onEditBudget,
+        ),
+        tile(
+          icon: Icons.receipt_rounded,
+          color: const Color(0xFF5E35B1),
+          title: 'Upcoming Fixed Bills',
+          subtitle: 'Reserve bills when computing pace',
+          trailing: Text(
+            controller.blurBalances
+                ? '••••'
+                : controller.formatAmount(controller.upcomingFixedBills),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          onTap: () => _editFixedBills(context),
         ),
         tile(
           icon: Icons.currency_exchange_rounded,
@@ -225,12 +436,94 @@ class SettingsScreen extends StatelessWidget {
             controller.setThemeMode(next);
           },
         ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Card(
+            elevation: 0,
+            color: colors.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: const Color(0xFFEF6C00).withAlpha(38),
+                        child: const Icon(
+                          Icons.sentiment_very_satisfied_rounded,
+                          color: Color(0xFFEF6C00),
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Sarcasm Level',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            Text(
+                              'Tone for mood tips & daily verdicts',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<String>(
+                      segments: BudgetController.sarcasmLevels
+                          .map((level) => ButtonSegment<String>(
+                                value: level,
+                                label: Text(level),
+                              ))
+                          .toList(),
+                      selected: {
+                        BudgetController.sarcasmLevels
+                                .contains(controller.sarcasmLevel)
+                            ? controller.sarcasmLevel
+                            : BudgetController.sarcasmLevels.first,
+                      },
+                      onSelectionChanged: (selection) {
+                        controller.setSarcasmLevel(selection.first);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
         tile(
-          icon: Icons.sentiment_very_satisfied_rounded,
-          color: const Color(0xFFEF6C00),
-          title: 'Sarcasm Level',
-          subtitle: 'Auto-scales as spending goes over budget',
-          trailing: const Chip(label: Text('Auto')),
+          icon: Icons.visibility_off_rounded,
+          color: const Color(0xFF00897B),
+          title: 'Blur Balances',
+          subtitle: 'Mask amounts & hide app-switcher preview',
+          trailing: Switch(
+            value: controller.blurBalances,
+            onChanged: controller.setBlurBalances,
+          ),
+        ),
+        tile(
+          icon: Icons.lock_outline_rounded,
+          color: const Color(0xFF1E88E5),
+          title: 'Confirm Before Editing History',
+          subtitle: 'Prompt before opening past or today entries',
+          trailing: Switch(
+            value: controller.lockHistoryEdit,
+            onChanged: controller.setLockHistoryEdit,
+          ),
         ),
         sectionTitle('Notifications'),
         tile(
@@ -312,6 +605,56 @@ class SettingsScreen extends StatelessWidget {
               color: colors.primary,
             ),
           ),
+        ),
+        tile(
+          icon: Icons.enhanced_encryption_rounded,
+          color: const Color(0xFF6750A4),
+          title: 'Encrypted Backup (Export)',
+          subtitle: 'Encrypt local JSON with a passphrase',
+          onTap: () => _exportEncryptedBackup(context),
+        ),
+        tile(
+          icon: Icons.restore_rounded,
+          color: const Color(0xFF1E88E5),
+          title: 'Encrypted Backup (Import)',
+          subtitle: 'Restore from a passphrase-locked payload',
+          onTap: () => _importEncryptedBackup(context),
+        ),
+        tile(
+          icon: Icons.table_chart_rounded,
+          color: const Color(0xFF00897B),
+          title: 'Export CSV (Copy)',
+          subtitle: 'Copy spreadsheet-ready expense history',
+          onTap: () async {
+            await Clipboard.setData(ClipboardData(text: controller.exportCsv()));
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                const SnackBar(
+                  content: Text('📊 CSV copied to clipboard'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+          },
+        ),
+        tile(
+          icon: Icons.science_rounded,
+          color: const Color(0xFFEF6C00),
+          title: 'Load Sample Week',
+          subtitle: 'Load 7-day sandbox data to preview features',
+          onTap: () async {
+            await controller.loadSampleWeek();
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                const SnackBar(
+                  content: Text('🧪 Sample 7-day week loaded!'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+          },
         ),
         tile(
           icon: Icons.download_rounded,

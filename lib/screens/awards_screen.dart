@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../state/budget_controller.dart';
+import '../widgets/summary_card_dialog.dart';
 
 class AwardsScreen extends StatefulWidget {
   const AwardsScreen({super.key, required this.controller});
@@ -26,6 +27,8 @@ class _AwardsScreenState extends State<AwardsScreen> {
   }
 
   BudgetController get controller => widget.controller;
+
+  String _mask(String text) => controller.blurBalances ? '••••' : text;
 
   void _shiftMonth(int delta) {
     setState(() {
@@ -161,7 +164,15 @@ class _AwardsScreenState extends State<AwardsScreen> {
     final mSaved = controller.monthlySaved(_viewMonth.year, _viewMonth.month);
     final nextText = controller.totalSaved >= 1000
         ? 'Max tier reached!'
-        : '${controller.formatAmount(tier.max - controller.totalSaved)} more to next tier';
+        : '${_mask(controller.formatAmount(tier.max - controller.totalSaved))} more to next tier';
+    final isSavage = controller.sarcasmLevel == 'Savage';
+    final isDark = theme.brightness == Brightness.dark;
+    final closeBg = isDark
+        ? const Color(0xFF4E3410)
+        : const Color(0xFFFFECB3);
+    final closeFg = isDark
+        ? const Color(0xFFFFCC80)
+        : const Color(0xFF8D4E00);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
@@ -171,6 +182,14 @@ class _AwardsScreenState extends State<AwardsScreen> {
           color: colors.primaryContainer.withAlpha(180),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28),
+            side: isSavage
+                ? BorderSide(
+                    color: isDark
+                        ? const Color(0xFFFF8A65)
+                        : const Color(0xFFD84315),
+                    width: 1.5,
+                  )
+                : BorderSide.none,
           ),
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -219,7 +238,7 @@ class _AwardsScreenState extends State<AwardsScreen> {
                     icon: tier.emoji,
                     title: tier.name,
                     desc:
-                        '${controller.formatAmount(controller.totalSaved)} total saved toward your goal!',
+                        '${_mask(controller.formatAmount(controller.totalSaved))} total saved toward your goal!',
                     xp: '${controller.xp} XP',
                   ),
                   child: Text(tier.emoji, style: const TextStyle(fontSize: 58)),
@@ -234,7 +253,7 @@ class _AwardsScreenState extends State<AwardsScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${controller.formatAmount(controller.totalSaved)} total saved (${controller.formatAmount(controller.savedToday)} today) • ${controller.xp} XP\n$nextText',
+                  '${_mask(controller.formatAmount(controller.totalSaved))} total saved (${_mask(controller.formatAmount(controller.savedToday))} today) • ${controller.xp} XP\n$nextText',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onPrimaryContainer.withAlpha(210),
@@ -250,14 +269,29 @@ class _AwardsScreenState extends State<AwardsScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                FilledButton.tonalIcon(
-                  onPressed: () => _onMidnightButtonTap(context),
-                  icon: const Icon(Icons.schedule_rounded, size: 18),
-                  label: Text(
-                    controller.canClaimMidnightReward
-                        ? 'Claim 00:00 Rewards'
-                        : 'Unlocks at 00:00 (New Day)',
-                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: () => _onMidnightButtonTap(context),
+                      icon: const Icon(Icons.schedule_rounded, size: 18),
+                      label: Text(
+                        controller.canClaimMidnightReward
+                            ? 'Claim 00:00 Rewards'
+                            : 'Unlocks at 00:00 (New Day)',
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => showSummaryCardDialog(
+                        context: context,
+                        controller: controller,
+                      ),
+                      icon: const Icon(Icons.ios_share_rounded, size: 18),
+                      label: const Text('Summary Card'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -324,7 +358,9 @@ class _AwardsScreenState extends State<AwardsScreen> {
                               ),
                             ),
                             Text(
-                              controller.formatAmount(mSaved),
+                              _mask(controller.formatAmount(mSaved)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w800,
                                 color: colors.primary,
@@ -354,7 +390,9 @@ class _AwardsScreenState extends State<AwardsScreen> {
                               ),
                             ),
                             Text(
-                              controller.formatAmount(mUsed),
+                              _mask(controller.formatAmount(mUsed)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w800,
                               ),
@@ -398,36 +436,33 @@ class _AwardsScreenState extends State<AwardsScreen> {
                     }
                     final day = index - leadingBlanks + 1;
                     final dt = DateTime(_viewMonth.year, _viewMonth.month, day);
-                    final key = BudgetController.dayKey(dt);
                     final isToday = dt.year == now.year &&
                         dt.month == now.month &&
                         dt.day == now.day;
                     final daySpent = controller.spentForDay(dt);
                     final daySaved = controller.savedForDay(dt);
-                    final isSaved = controller.savedDays.contains(key) ||
-                        (daySpent > 0 && daySpent <= controller.dailyBudget);
-                    final isOver = controller.overDays.contains(key) ||
-                        daySpent > controller.dailyBudget;
-
-                    final bg = isOver
-                        ? colors.errorContainer
-                        : isSaved
-                            ? colors.primaryContainer
-                            : colors.surface;
-                    final fg = isOver
-                        ? colors.error
-                        : isSaved
-                            ? colors.onPrimaryContainer
-                            : colors.onSurfaceVariant;
+                    final heat = controller.heatForDay(dt);
+                    final bg = switch (heat) {
+                      DayHeat.over => colors.errorContainer,
+                      DayHeat.closeCall => closeBg,
+                      DayHeat.saved => colors.primaryContainer,
+                      DayHeat.none => colors.surface,
+                    };
+                    final fg = switch (heat) {
+                      DayHeat.over => colors.error,
+                      DayHeat.closeCall => closeFg,
+                      DayHeat.saved => colors.onPrimaryContainer,
+                      DayHeat.none => colors.onSurfaceVariant,
+                    };
 
                     return GestureDetector(
                       onTap: () {
                         final label = _dayFormat.format(dt);
-                        final msg = daySpent == 0 && !isSaved && !isOver
+                        final msg = heat == DayHeat.none
                             ? '$label: No spending logged yet'
-                            : isOver
-                                ? '$label: Used ${controller.formatAmount(daySpent)} (Over by ${controller.formatAmount(daySpent - controller.dailyBudget)})'
-                                : '$label: Used ${controller.formatAmount(daySpent)} • Saved ${controller.formatAmount(daySaved)}';
+                            : heat == DayHeat.over
+                                ? '$label: Used ${_mask(controller.formatAmount(daySpent))} (Over by ${_mask(controller.formatAmount(daySpent - controller.dailyBudget))})'
+                                : '$label: Used ${_mask(controller.formatAmount(daySpent))} • Saved ${_mask(controller.formatAmount(daySaved))}';
                         ScaffoldMessenger.of(context)
                           ..hideCurrentSnackBar()
                           ..showSnackBar(
@@ -456,6 +491,17 @@ class _AwardsScreenState extends State<AwardsScreen> {
                       ),
                     );
                   },
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    _legendDot(theme, colors.primaryContainer, 'Saved'),
+                    _legendDot(theme, closeBg, 'Close call'),
+                    _legendDot(theme, colors.errorContainer, 'Over'),
+                  ],
                 ),
               ],
             ),
@@ -529,6 +575,34 @@ class _AwardsScreenState extends State<AwardsScreen> {
               ),
             );
           },
+        ),
+      ],
+    );
+  }
+
+  Widget _legendDot(ThemeData theme, Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant,
+              width: 0.8,
+            ),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );

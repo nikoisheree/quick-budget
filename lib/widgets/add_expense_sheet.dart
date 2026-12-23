@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/expense.dart';
+import '../services/receipt_parser.dart';
 import '../state/budget_controller.dart';
 
 Future<void> showAddExpenseSheet({
@@ -49,11 +50,67 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
 
   bool get _isEditing => widget.existingExpense != null;
 
+  Future<void> _pasteReceiptText() async {
+    final textCtrl = TextEditingController();
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Paste Receipt Text'),
+        content: TextField(
+          controller: textCtrl,
+          autofocus: true,
+          maxLines: 4,
+          decoration: InputDecoration(
+            hintText: 'e.g., ZUS Coffee RM12.90 paid via DuitNow QR',
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(textCtrl.text),
+            child: const Text('Parse'),
+          ),
+        ],
+      ),
+    );
+    textCtrl.dispose();
+    if (raw == null || raw.trim().isEmpty || !mounted) return;
+    final parsed = ReceiptParser.parse(raw);
+    if (parsed == null) {
+      setState(() {
+        _amountError = 'Could not find an amount in that receipt text';
+      });
+      return;
+    }
+    setState(() {
+      _amountError = null;
+      _amountController.text =
+          parsed.amount.truncateToDouble() == parsed.amount
+              ? parsed.amount.toStringAsFixed(0)
+              : parsed.amount.toStringAsFixed(2);
+      _category = parsed.category;
+      if (!_methods.contains(parsed.paymentMethod)) {
+        _methods = [..._methods, parsed.paymentMethod];
+      }
+      _paymentMethod = parsed.paymentMethod;
+      if (parsed.note.isNotEmpty) {
+        _noteController.text = parsed.note;
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     _category = widget.initialCategory;
-    _paymentMethod = widget.existingExpense?.paymentMethod ?? 'Cash';
+    _paymentMethod = widget.existingExpense?.paymentMethod ??
+        widget.controller.lastPaymentMethod;
     _methods = _baseMethods.contains(_paymentMethod)
         ? List.of(_baseMethods)
         : [..._baseMethods, _paymentMethod];
@@ -121,11 +178,23 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              _isEditing ? 'Edit Expense' : 'Add Detailed Expense',
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _isEditing ? 'Edit Expense' : 'Add Detailed Expense',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (!_isEditing)
+                  TextButton.icon(
+                    onPressed: _pasteReceiptText,
+                    icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                    label: const Text('Paste'),
+                  ),
+              ],
             ),
             const SizedBox(height: 14),
             Wrap(

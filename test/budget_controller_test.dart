@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quick_budget/models/expense.dart';
+import 'package:quick_budget/services/backup_service.dart';
 import 'package:quick_budget/services/budget_storage.dart';
+import 'package:quick_budget/services/receipt_parser.dart';
 import 'package:quick_budget/state/budget_controller.dart';
 
 class _FakeStorage extends BudgetStorage {
@@ -11,11 +13,16 @@ class _FakeStorage extends BudgetStorage {
   double budget = 50.0;
   String currency = 'RM';
   ThemeMode themeMode = ThemeMode.system;
-  String sarcasmLevel = 'Savage';
+  String sarcasmLevel = 'Cheeky';
   String resetDay = 'Monday';
   bool reminders = true;
   bool advisory = true;
   bool rewards = true;
+  bool blurBalances = false;
+  bool lockHistoryEdit = false;
+  String lastPaymentMethod = 'Cash';
+  double upcomingFixedBills = 0.0;
+  bool backupReminderDismissed = false;
   double savedBank = 0.0;
   int streak = 0;
   String lastDay = '';
@@ -69,6 +76,29 @@ class _FakeStorage extends BudgetStorage {
   @override
   Future<void> saveRewardsEnabled(bool value) async => rewards = value;
   @override
+  Future<bool> loadBlurBalances() async => blurBalances;
+  @override
+  Future<void> saveBlurBalances(bool value) async => blurBalances = value;
+  @override
+  Future<bool> loadLockHistoryEdit() async => lockHistoryEdit;
+  @override
+  Future<void> saveLockHistoryEdit(bool value) async => lockHistoryEdit = value;
+  @override
+  Future<String> loadLastPaymentMethod() async => lastPaymentMethod;
+  @override
+  Future<void> saveLastPaymentMethod(String method) async =>
+      lastPaymentMethod = method;
+  @override
+  Future<double> loadUpcomingFixedBills() async => upcomingFixedBills;
+  @override
+  Future<void> saveUpcomingFixedBills(double amount) async =>
+      upcomingFixedBills = amount;
+  @override
+  Future<bool> loadBackupReminderDismissed() async => backupReminderDismissed;
+  @override
+  Future<void> saveBackupReminderDismissed(bool value) async =>
+      backupReminderDismissed = value;
+  @override
   Future<double> loadSavedBank() async => savedBank;
   @override
   Future<void> saveSavedBank(double value) async => savedBank = value;
@@ -108,11 +138,16 @@ class _FakeStorage extends BudgetStorage {
     budget = 50.0;
     currency = 'RM';
     themeMode = ThemeMode.system;
-    sarcasmLevel = 'Savage';
+    sarcasmLevel = 'Cheeky';
     resetDay = 'Monday';
     reminders = true;
     advisory = true;
     rewards = true;
+    blurBalances = false;
+    lockHistoryEdit = false;
+    lastPaymentMethod = 'Cash';
+    upcomingFixedBills = 0.0;
+    backupReminderDismissed = false;
     savedBank = 0.0;
     streak = 0;
     lastDay = '';
@@ -302,5 +337,206 @@ void main() {
     expect(controller.expenses.first.note, 'Yesterday meal');
     expect(controller.spentToday, 0.0);
     expect(controller.remainingToday, 50.0);
+  });
+
+  test('computes effectiveRemaining and budgetPace with upcomingFixedBills',
+      () async {
+    final controller = BudgetController(storage: _FakeStorage());
+    await controller.init();
+    await controller.completeOnboarding(
+      name: 'Alex',
+      avatar: '🦊',
+      budget: 100.0,
+    );
+
+    expect(controller.effectiveRemaining, 100.0);
+    expect(controller.budgetPace, BudgetPace.onTrack);
+    expect(controller.paceLabel, 'On Track');
+
+    await controller.setUpcomingFixedBills(20.0);
+    await controller.addExpense(
+      category: ExpenseCategory.food,
+      amount: 10.0,
+    );
+    expect(controller.remainingToday, 90.0);
+    expect(controller.effectiveRemaining, 70.0);
+
+    // Overspending past effectiveRemaining pushes pace to over or tight
+    await controller.addExpense(
+      category: ExpenseCategory.shopping,
+      amount: 80.0,
+    );
+    expect(controller.remainingToday, 10.0);
+    expect(controller.effectiveRemaining, -10.0);
+    expect(controller.budgetPace, BudgetPace.over);
+    expect(controller.paceLabel, 'Over');
+
+    // Reset bills and test tight band (remaining < 15% of budget)
+    await controller.setUpcomingFixedBills(0.0);
+    expect(controller.effectiveRemaining, 10.0);
+    expect(controller.budgetPace, BudgetPace.tight);
+    expect(controller.paceLabel, 'Tight');
+  });
+
+  test('settleCompletedDays rolls over past days once and guards duplicates',
+      () async {
+    final now = DateTime.now();
+    final yesterday = DateTime(now.year, now.month, now.day - 1, 14, 0);
+    final twoDaysAgo = DateTime(now.year, now.month, now.day - 2, 12, 0);
+
+    final storage = _FakeStorage()
+      ..onboarded = true
+      ..budget = 50.0
+      ..items = [
+        Expense(
+          id: 'e-1',
+          category: ExpenseCategory.food,
+          amount: 20.0,
+          createdAt: twoDaysAgo,
+        ),
+        Expense(
+          id: 'e-2',
+          category: ExpenseCategory.shopping,
+          amount: 70.0,
+          createdAt: yesterday,
+        ),
+      ];
+
+    final controller = BudgetController(storage: storage);
+    await controller.init();
+
+    final twoDaysKey = BudgetController.dayKey(twoDaysAgo);
+    final yesterdayKey = BudgetController.dayKey(yesterday);
+
+    expect(controller.savedDays.contains(twoDaysKey), isTrue);
+    expect(controller.overDays.contains(yesterdayKey), isTrue);
+    expect(controller.savedBank, 30.0);
+    expect(controller.streak, 0);
+
+    // Re-running settleCompletedDays must not double-credit savedBank
+    await controller.settleCompletedDays();
+    expect(controller.savedBank, 30.0);
+    expect(controller.savedDays.length, 1);
+    expect(controller.overDays.length, 1);
+  });
+
+  test('ReceiptParser parses RM, QR, ZUS Coffee, GrabPay, and Food texts', () {
+    final zus = ReceiptParser.parse(
+      'ZUS Coffee\nPaid RM 12.90 via DuitNow QR\nThank you!',
+    );
+    expect(zus, isNotNull);
+    expect(zus!.amount, 12.90);
+    expect(zus.category, ExpenseCategory.coffee);
+    expect(zus.paymentMethod, 'QR');
+
+    final grab = ReceiptParser.parse(
+      'GrabPay receipt: Ride to KL Sentral MYR 18.50',
+    );
+    expect(grab, isNotNull);
+    expect(grab!.amount, 18.50);
+    expect(grab.category, ExpenseCategory.transport);
+    expect(grab.paymentMethod, 'eWallet');
+
+    final food = ReceiptParser.parse(
+      'Mamak lunch nasi goreng paid RM11.00 by Visa Card',
+    );
+    expect(food, isNotNull);
+    expect(food!.amount, 11.0);
+    expect(food.category, ExpenseCategory.food);
+    expect(food.paymentMethod, 'Card');
+
+    expect(ReceiptParser.parse('   '), isNull);
+    expect(ReceiptParser.parse('No price here'), isNull);
+  });
+
+  test('sarcasm tiers Gentle/Cheeky/Savage drive endOfDayVerdict', () async {
+    final controller = BudgetController(storage: _FakeStorage());
+    await controller.init();
+    await controller.completeOnboarding(
+      name: 'Alex',
+      avatar: '🦊',
+      budget: 50.0,
+    );
+
+    // Add QR & coffee activity
+    await controller.addExpense(
+      category: ExpenseCategory.coffee,
+      amount: 10.0,
+      paymentMethod: 'QR',
+    );
+    await controller.addExpense(
+      category: ExpenseCategory.food,
+      amount: 12.0,
+      paymentMethod: 'QR',
+    );
+
+    await controller.setSarcasmLevel('Gentle');
+    final gentleVerdict = controller.endOfDayVerdict;
+    expect(gentleVerdict, isNotEmpty);
+
+    await controller.setSarcasmLevel('Cheeky');
+    final cheekyVerdict = controller.endOfDayVerdict;
+    expect(cheekyVerdict, isNotEmpty);
+
+    await controller.setSarcasmLevel('Savage');
+    final savageVerdict = controller.endOfDayVerdict;
+    expect(savageVerdict, isNotEmpty);
+
+    expect(
+      {gentleVerdict, cheekyVerdict, savageVerdict}.length,
+      greaterThan(1),
+    );
+  });
+
+  test('loadSampleWeek populates deterministic 7-day fixtures', () async {
+    final controller = BudgetController(storage: _FakeStorage());
+    await controller.init();
+    await controller.completeOnboarding(
+      name: 'Alex',
+      avatar: '🦊',
+      budget: 50.0,
+    );
+
+    await controller.loadSampleWeek();
+    expect(controller.expenses.length, greaterThanOrEqualTo(7));
+    expect(controller.quickLogs.length, 3);
+    expect(controller.savedDays, isNotEmpty);
+    expect(controller.overDays, isNotEmpty);
+    expect(controller.expenses.any((e) => e.isSavingsTransfer), isTrue);
+  });
+
+  test('BackupService encrypt/decrypt round-trip, wrong passphrase, and CSV', () {
+    const sampleJson = '{"profileName":"Alex","dailyBudget":50}';
+    final envelope = BackupService.encryptJson(sampleJson, 'my-secret-pass');
+    expect(envelope, isNot(contains('Alex')));
+
+    final decrypted = BackupService.decryptJson(envelope, 'my-secret-pass');
+    expect(decrypted, sampleJson);
+
+    expect(
+      () => BackupService.decryptJson(envelope, 'wrong-pass'),
+      throwsA(isA<FormatException>()),
+    );
+
+    final csv = BackupService.toCsv(
+      [
+        Expense(
+          id: 'id-1',
+          category: ExpenseCategory.food,
+          amount: 12.5,
+          createdAt: DateTime(2025, 3, 10, 12, 30),
+          note: 'Nasi lemak, "special"',
+          paymentMethod: 'QR',
+        ),
+      ],
+      'RM',
+    );
+    expect(
+      csv,
+      contains('id,date,category,amount,currency,paymentMethod,note,isSavingsTransfer'),
+    );
+    expect(csv, contains('"id-1"'));
+    expect(csv, contains('12.50'));
+    expect(csv, contains('"Nasi lemak, ""special"""'));
   });
 }

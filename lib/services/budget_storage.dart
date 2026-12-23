@@ -26,6 +26,11 @@ class BudgetStorage {
   static const _keyLastDay = 'last_completed_day';
   static const _keySavedDays = 'saved_days_json';
   static const _keyOverDays = 'over_days_json';
+  static const _keyBlurBalances = 'blur_balances';
+  static const _keyLockHistoryEdit = 'lock_history_edit';
+  static const _keyLastPaymentMethod = 'last_payment_method';
+  static const _keyUpcomingFixedBills = 'upcoming_fixed_bills';
+  static const _keyBackupReminderDismissed = 'backup_reminder_dismissed';
 
   static const String androidWidgetName = 'QuickBudgetWidgetProvider';
 
@@ -118,7 +123,10 @@ class BudgetStorage {
 
   Future<String> loadSarcasmLevel() async {
     final prefs = await _instance;
-    return prefs.getString(_keySarcasm) ?? 'Savage';
+    final raw = prefs.getString(_keySarcasm) ?? 'Cheeky';
+    if (raw == 'Off') return 'Gentle';
+    if (raw == 'Mild') return 'Cheeky';
+    return raw;
   }
 
   Future<void> saveSarcasmLevel(String level) => _enqueue(() async {
@@ -164,6 +172,58 @@ class BudgetStorage {
   Future<void> saveRewardsEnabled(bool value) => _enqueue(() async {
         final prefs = await _instance;
         await prefs.setBool(_keyRewards, value);
+      });
+
+  Future<bool> loadBlurBalances() async {
+    final prefs = await _instance;
+    return prefs.getBool(_keyBlurBalances) ?? false;
+  }
+
+  Future<void> saveBlurBalances(bool value) => _enqueue(() async {
+        final prefs = await _instance;
+        await prefs.setBool(_keyBlurBalances, value);
+      });
+
+  Future<bool> loadLockHistoryEdit() async {
+    final prefs = await _instance;
+    return prefs.getBool(_keyLockHistoryEdit) ?? false;
+  }
+
+  Future<void> saveLockHistoryEdit(bool value) => _enqueue(() async {
+        final prefs = await _instance;
+        await prefs.setBool(_keyLockHistoryEdit, value);
+      });
+
+  Future<String> loadLastPaymentMethod() async {
+    final prefs = await _instance;
+    final val = prefs.getString(_keyLastPaymentMethod) ?? 'Cash';
+    return val.trim().isEmpty ? 'Cash' : val;
+  }
+
+  Future<void> saveLastPaymentMethod(String method) => _enqueue(() async {
+        final prefs = await _instance;
+        await prefs.setString(_keyLastPaymentMethod, method);
+      });
+
+  Future<double> loadUpcomingFixedBills() async {
+    final prefs = await _instance;
+    final val = prefs.getDouble(_keyUpcomingFixedBills) ?? 0.0;
+    return (val.isFinite && val >= 0) ? val : 0.0;
+  }
+
+  Future<void> saveUpcomingFixedBills(double amount) => _enqueue(() async {
+        final prefs = await _instance;
+        await prefs.setDouble(_keyUpcomingFixedBills, amount);
+      });
+
+  Future<bool> loadBackupReminderDismissed() async {
+    final prefs = await _instance;
+    return prefs.getBool(_keyBackupReminderDismissed) ?? false;
+  }
+
+  Future<void> saveBackupReminderDismissed(bool value) => _enqueue(() async {
+        final prefs = await _instance;
+        await prefs.setBool(_keyBackupReminderDismissed, value);
       });
 
   Future<double> loadSavedBank() async {

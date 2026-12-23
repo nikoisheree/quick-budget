@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../models/expense.dart';
 import '../state/budget_controller.dart';
 import '../widgets/add_expense_sheet.dart';
 import '../widgets/budget_card.dart';
+import '../widgets/quick_log_popup.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -16,6 +18,40 @@ class HomeScreen extends StatelessWidget {
 
   final BudgetController controller;
   final VoidCallback onEditBudget;
+
+  String _mask(String text) => controller.blurBalances ? '••••' : text;
+
+  Future<bool> _confirmAndEdit(BuildContext context, Expense expense) async {
+    if (controller.lockHistoryEdit) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Edit Expense?'),
+          content: const Text(
+            'History edit confirmation is turned on in Settings.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Edit'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !context.mounted) return false;
+    }
+    if (!context.mounted) return false;
+    await showAddExpenseSheet(
+      context: context,
+      controller: controller,
+      existingExpense: expense,
+    );
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +109,7 @@ class HomeScreen extends StatelessWidget {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              '🏦 Saved ${controller.formatAmount(remaining)}!',
+                              '🏦 Saved ${_mask(controller.formatAmount(remaining))}!',
                             ),
                             behavior: SnackBarBehavior.floating,
                           ),
@@ -83,7 +119,9 @@ class HomeScreen extends StatelessWidget {
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                       ),
-                      child: Text('Save ${controller.formatAmount(remaining)}'),
+                      child: Text(
+                        'Save ${_mask(controller.formatAmount(remaining))}',
+                      ),
                     ),
                   ],
                 ],
@@ -108,7 +146,7 @@ class HomeScreen extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Pin "${suggest.label} ${controller.formatAmount(suggest.amount)}" to Quick Log?',
+                      'Pin "${suggest.label} ${_mask(controller.formatAmount(suggest.amount))}" to Quick Log?',
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -197,24 +235,11 @@ class HomeScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(20),
-                      onTap: () {
-                        controller.addExpense(
-                          category: q.category,
-                          amount: q.amount,
-                          note: q.label,
-                          paymentMethod: 'Quick',
-                        );
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Added ${controller.formatAmount(q.amount)} ${q.label}',
-                              ),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                      },
+                      onTap: () => showQuickLogPopup(
+                        context: context,
+                        controller: controller,
+                        shortcut: q,
+                      ),
                       child: Center(
                         child: Padding(
                           padding: const EdgeInsets.all(8),
@@ -240,7 +265,7 @@ class HomeScreen extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                controller.formatAmount(q.amount),
+                                _mask(controller.formatAmount(q.amount)),
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: colors.onSurfaceVariant,
                                 ),
@@ -327,72 +352,95 @@ class HomeScreen extends StatelessWidget {
           ...todayItems.map((expense) {
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Card(
-                elevation: 0,
-                color: colors.surfaceContainerLow,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: expense.category.color.withAlpha(40),
-                    child: Icon(
-                      expense.category.icon,
-                      color: expense.category.color,
-                    ),
+              child: Dismissible(
+                key: ValueKey('home_${expense.id}'),
+                direction: DismissDirection.startToEnd,
+                background: Container(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(18),
                   ),
-                  title: Text(
-                    expense.note.isEmpty ? expense.category.label : expense.note,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    '${expense.category.label} • ${expense.paymentMethod} • ${_timeFormat.format(expense.createdAt)}',
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  child: Row(
                     children: [
+                      Icon(Icons.edit_rounded, color: colors.onPrimaryContainer),
+                      const SizedBox(width: 8),
                       Text(
-                        controller.formatAmount(expense.amount),
-                        style: theme.textTheme.titleMedium?.copyWith(
+                        'Edit',
+                        style: TextStyle(
                           fontWeight: FontWeight.w700,
+                          color: colors.onPrimaryContainer,
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete',
-                        icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                        onPressed: () {
-                          final deleted = expense;
-                          controller.deleteExpense(deleted.id);
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Deleted ${controller.formatAmount(deleted.amount)} ${deleted.note.isEmpty ? deleted.category.label : deleted.note}',
-                                ),
-                                behavior: SnackBarBehavior.floating,
-                                action: SnackBarAction(
-                                  label: 'Undo',
-                                  onPressed: () {
-                                    controller.addExpense(
-                                      category: deleted.category,
-                                      amount: deleted.amount,
-                                      note: deleted.note,
-                                      paymentMethod: deleted.paymentMethod,
-                                      createdAt: deleted.createdAt,
-                                    );
-                                  },
-                                ),
-                              ),
-                            );
-                        },
                       ),
                     ],
                   ),
-                  onTap: () => showAddExpenseSheet(
-                    context: context,
-                    controller: controller,
-                    existingExpense: expense,
+                ),
+                confirmDismiss: (_) => _confirmAndEdit(context, expense),
+                child: Card(
+                  elevation: 0,
+                  color: colors.surfaceContainerLow,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: expense.category.color.withAlpha(40),
+                      child: Icon(
+                        expense.category.icon,
+                        color: expense.category.color,
+                      ),
+                    ),
+                    title: Text(
+                      expense.note.isEmpty ? expense.category.label : expense.note,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      '${expense.category.label} • ${expense.paymentMethod} • ${_timeFormat.format(expense.createdAt)}',
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _mask(controller.formatAmount(expense.amount)),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete',
+                          icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                          onPressed: () {
+                            final deleted = expense;
+                            controller.deleteExpense(deleted.id);
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  duration: const Duration(seconds: 3),
+                                  content: Text(
+                                    'Deleted ${_mask(controller.formatAmount(deleted.amount))} ${deleted.note.isEmpty ? deleted.category.label : deleted.note}',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                  action: SnackBarAction(
+                                    label: 'Undo',
+                                    onPressed: () {
+                                      controller.addExpense(
+                                        category: deleted.category,
+                                        amount: deleted.amount,
+                                        note: deleted.note,
+                                        paymentMethod: deleted.paymentMethod,
+                                        createdAt: deleted.createdAt,
+                                      );
+                                    },
+                                  ),
+                                ),
+                              );
+                          },
+                        ),
+                      ],
+                    ),
+                    onTap: () => _confirmAndEdit(context, expense),
                   ),
                 ),
               ),

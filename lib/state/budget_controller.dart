@@ -5,7 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/expense.dart';
+import '../services/backup_service.dart';
 import '../services/budget_storage.dart';
+
+enum BudgetPace { onTrack, tight, over }
+
+enum DayHeat { none, saved, closeCall, over }
 
 class SavingsTierInfo {
   const SavingsTierInfo({
@@ -49,11 +54,16 @@ class BudgetController extends ChangeNotifier {
   double _dailyBudget = 50.0;
   String _currency = 'RM';
   ThemeMode _themeMode = ThemeMode.system;
-  String _sarcasmLevel = 'Savage';
+  String _sarcasmLevel = 'Cheeky';
   String _resetDay = 'Monday';
   bool _remindersEnabled = true;
   bool _advisoryEnabled = true;
   bool _rewardsEnabled = true;
+  bool _blurBalances = false;
+  bool _lockHistoryEdit = false;
+  String _lastPaymentMethod = 'Cash';
+  double _upcomingFixedBills = 0.0;
+  bool _backupReminderDismissed = false;
   double _savedBank = 0.0;
   int _streak = 0;
   String _lastCompletedDay = '';
@@ -69,8 +79,15 @@ class BudgetController extends ChangeNotifier {
   static const double maxAmount = 1000000.0;
   static const avatars = ['😎', '🦊', '🐼', '🚀', '🦉', '🌟'];
   static const currencies = ['RM', 'USD', 'SGD', 'EUR'];
-  static const sarcasmLevels = ['Off', 'Mild', 'Savage'];
+  static const sarcasmLevels = ['Gentle', 'Cheeky', 'Savage'];
   static const resetDays = ['Monday', 'Sunday', '1st of Month'];
+
+  static String _normalizeSarcasm(String level) {
+    if (level == 'Off') return 'Gentle';
+    if (level == 'Mild') return 'Cheeky';
+    if (sarcasmLevels.contains(level)) return level;
+    return 'Cheeky';
+  }
 
   static bool isValidAmount(double value) =>
       value.isFinite && value > 0 && value <= maxAmount;
@@ -102,6 +119,11 @@ class BudgetController extends ChangeNotifier {
   bool get remindersEnabled => _remindersEnabled;
   bool get advisoryEnabled => _advisoryEnabled;
   bool get rewardsEnabled => _rewardsEnabled;
+  bool get blurBalances => _blurBalances;
+  bool get lockHistoryEdit => _lockHistoryEdit;
+  String get lastPaymentMethod => _lastPaymentMethod;
+  double get upcomingFixedBills => _upcomingFixedBills;
+  bool get backupReminderDismissed => _backupReminderDismissed;
   double get savedBank => _savedBank;
   int get streak => _streak;
   Set<String> get savedDays => Set.unmodifiable(_savedDays);
@@ -158,6 +180,60 @@ class BudgetController extends ChangeNotifier {
   }
 
   double get remainingToday => _dailyBudget - spentToday;
+  double get effectiveRemaining => remainingToday - _upcomingFixedBills;
+
+  List<double> get contextualQuickAmounts {
+    final hour = DateTime.now().hour;
+    final base = _dailyBudget > 0 ? _dailyBudget : 50.0;
+    final factors = (hour >= 5 && hour <= 10)
+        ? const [0.08, 0.12, 0.2, 0.3]
+        : (hour >= 11 && hour <= 14)
+            ? const [0.15, 0.25, 0.35, 0.5]
+            : const [0.1, 0.2, 0.4, 0.6];
+    final result = <double>[];
+    for (final f in factors) {
+      var val = (base * f).roundToDouble();
+      if (val < 1.0) val = 1.0;
+      while (result.contains(val)) {
+        val += 1.0;
+      }
+      result.add(val);
+    }
+    return result;
+  }
+
+  BudgetPace get budgetPace {
+    if (isOverBudget || effectiveRemaining < 0) return BudgetPace.over;
+    final effectiveBudget = _dailyBudget - _upcomingFixedBills;
+    if (effectiveBudget <= 0) return BudgetPace.tight;
+    final now = DateTime.now();
+    final elapsed = ((now.hour * 60 + now.minute) / 1440.0).clamp(0.05, 1.0);
+    final spendRatio = spentToday / effectiveBudget;
+    if (spendRatio >= 0.85 || spendRatio > elapsed + 0.18) {
+      return BudgetPace.tight;
+    }
+    return BudgetPace.onTrack;
+  }
+
+  String get paceLabel => switch (budgetPace) {
+        BudgetPace.onTrack => 'On Track',
+        BudgetPace.tight => 'Tight',
+        BudgetPace.over => 'Over',
+      };
+
+  DayHeat heatForDay(DateTime day) {
+    final key = dayKey(day);
+    final spent = spentForDay(day);
+    final hasAny =
+        spent > 0 || _savedDays.contains(key) || _overDays.contains(key);
+    if (!hasAny) return DayHeat.none;
+    if (_overDays.contains(key)) return DayHeat.over;
+    if (_dailyBudget <= 0) return spent > 0 ? DayHeat.over : DayHeat.none;
+    final leftRatio = (_dailyBudget - spent) / _dailyBudget;
+    if (leftRatio < 0) return DayHeat.over;
+    if (leftRatio >= 0.25) return DayHeat.saved;
+    return DayHeat.closeCall;
+  }
 
   double get progressToday {
     if (_dailyBudget <= 0) return 0.0;
@@ -184,13 +260,17 @@ class BudgetController extends ChangeNotifier {
   String _pick(List<String> lines) => lines[_rng.nextInt(lines.length)];
 
   String get moodMessage {
-    if (_sarcasmLevel == 'Off') {
-      if (isOverBudget) return 'You are ${formatAmount(remainingToday)} over budget today.';
+    if (_sarcasmLevel == 'Gentle') {
+      if (isOverBudget) {
+        return 'You are ${formatAmount(remainingToday)} over budget today.';
+      }
       if (progressToday >= 0.8) return 'Getting close to your daily limit.';
       return 'Keep it up! You are on track.';
     }
-    if (_sarcasmLevel == 'Mild') {
-      if (isOverBudget) return 'Slightly over today — tomorrow is a fresh start!';
+    if (_sarcasmLevel == 'Cheeky') {
+      if (isOverBudget) {
+        return 'Slightly over today — tomorrow is a fresh start!';
+      }
       if (progressToday >= 0.8) return 'Almost at your daily limit!';
       return 'Doing great so far!';
     }
@@ -241,9 +321,13 @@ class BudgetController extends ChangeNotifier {
   }
 
   String get advisoryText {
-    if (_sarcasmLevel == 'Off') {
-      if (isOverBudget) return 'Over budget by ${formatAmount(overAmount)}. Reset fresh tomorrow.';
-      if (remainingToday > 0) return '${formatAmount(remainingToday)} left today. Consider moving it to savings.';
+    if (_sarcasmLevel == 'Gentle') {
+      if (isOverBudget) {
+        return 'Over budget by ${formatAmount(overAmount)}. Reset fresh tomorrow.';
+      }
+      if (remainingToday > 0) {
+        return '${formatAmount(remainingToday)} left today. Consider moving it to savings.';
+      }
       return 'Exact daily budget reached.';
     }
     if (overAmount > 500) {
@@ -268,6 +352,54 @@ class BudgetController extends ChangeNotifier {
       return '${formatAmount(remainingToday)} left today. Move it to savings so it grows!';
     }
     return 'Exactly ${formatAmount(0)} left. Living on the edge!';
+  }
+
+  String get endOfDayVerdict {
+    final items = todayExpenses.where((e) => !e.isSavingsTransfer).toList();
+    final qrCount = items.where((e) => e.paymentMethod == 'QR').length;
+    final coffeeCount =
+        items.where((e) => e.category == ExpenseCategory.coffee).length;
+    final hasTransfer =
+        todayExpenses.any((e) => e.isSavingsTransfer);
+
+    if (_sarcasmLevel == 'Gentle') {
+      if (isOverBudget) {
+        return 'Finished ${formatAmount(overAmount)} over today. Tomorrow is a fresh reset.';
+      }
+      if (hasTransfer) {
+        return 'Nice discipline — you moved money into savings today.';
+      }
+      if (_streak >= 3) {
+        return 'Great consistency! You are on a $_streak-day streak.';
+      }
+      return 'Solid day with ${formatAmount(remainingToday)} left over.';
+    }
+
+    if (isOverBudget) {
+      if (qrCount >= 2) {
+        return 'That QR scanner worked overtime ($qrCount scans). ${formatAmount(overAmount)} over today.';
+      }
+      if (coffeeCount >= 2) {
+        return '$coffeeCount coffee runs later: ${formatAmount(overAmount)} over. At least you are awake.';
+      }
+      return _sarcasmLevel == 'Savage'
+          ? 'Wallet status: flatlined (${formatAmount(overAmount)} over). Tomorrow we pretend this never happened.'
+          : 'Over by ${formatAmount(overAmount)} today — tomorrow is a redemption arc.';
+    }
+
+    if (qrCount >= 2) {
+      return '$qrCount QR scans and STILL under budget? Respect.';
+    }
+    if (coffeeCount >= 1) {
+      return 'Caffeine secured and ${formatAmount(remainingToday)} still left. Balanced.';
+    }
+    if (_streak >= 3) {
+      return 'Streak at $_streak days and ${formatAmount(remainingToday)} left. Keep flexing.';
+    }
+    if (hasTransfer) {
+      return 'Locked funds into savings and stayed under budget. Main character energy.';
+    }
+    return 'Under budget with ${formatAmount(remainingToday)} to spare.';
   }
 
   double get _transferredToday =>
@@ -408,11 +540,16 @@ class BudgetController extends ChangeNotifier {
       _dailyBudget = await _storage.loadDailyBudget();
       _currency = await _storage.loadCurrency();
       _themeMode = await _storage.loadThemeMode();
-      _sarcasmLevel = await _storage.loadSarcasmLevel();
+      _sarcasmLevel = _normalizeSarcasm(await _storage.loadSarcasmLevel());
       _resetDay = await _storage.loadResetDay();
       _remindersEnabled = await _storage.loadRemindersEnabled();
       _advisoryEnabled = await _storage.loadAdvisoryEnabled();
       _rewardsEnabled = await _storage.loadRewardsEnabled();
+      _blurBalances = await _storage.loadBlurBalances();
+      _lockHistoryEdit = await _storage.loadLockHistoryEdit();
+      _lastPaymentMethod = await _storage.loadLastPaymentMethod();
+      _upcomingFixedBills = await _storage.loadUpcomingFixedBills();
+      _backupReminderDismissed = await _storage.loadBackupReminderDismissed();
       _savedBank = await _storage.loadSavedBank();
       _streak = await _storage.loadStreak();
       _lastCompletedDay = await _storage.loadLastCompletedDay();
@@ -483,9 +620,9 @@ class BudgetController extends ChangeNotifier {
   }
 
   Future<void> setSarcasmLevel(String level) async {
-    _sarcasmLevel = level;
+    _sarcasmLevel = _normalizeSarcasm(level);
     notifyListeners();
-    await _storage.saveSarcasmLevel(level);
+    await _storage.saveSarcasmLevel(_sarcasmLevel);
   }
 
   Future<void> setResetDay(String day) async {
@@ -512,6 +649,39 @@ class BudgetController extends ChangeNotifier {
     await _storage.saveRewardsEnabled(value);
   }
 
+  Future<void> setBlurBalances(bool value) async {
+    _blurBalances = value;
+    notifyListeners();
+    await _storage.saveBlurBalances(value);
+  }
+
+  Future<void> setLockHistoryEdit(bool value) async {
+    _lockHistoryEdit = value;
+    notifyListeners();
+    await _storage.saveLockHistoryEdit(value);
+  }
+
+  Future<void> setLastPaymentMethod(String method) async {
+    final clean = method.trim();
+    if (clean.isEmpty) return;
+    _lastPaymentMethod = clean;
+    notifyListeners();
+    await _storage.saveLastPaymentMethod(clean);
+  }
+
+  Future<void> setUpcomingFixedBills(double amount) async {
+    if (!amount.isFinite || amount < 0 || amount > maxAmount) return;
+    _upcomingFixedBills = amount;
+    notifyListeners();
+    await _storage.saveUpcomingFixedBills(amount);
+  }
+
+  Future<void> dismissBackupReminder() async {
+    _backupReminderDismissed = true;
+    notifyListeners();
+    await _storage.saveBackupReminderDismissed(true);
+  }
+
   Future<void> addExpense({
     required ExpenseCategory category,
     required double amount,
@@ -536,6 +706,15 @@ class BudgetController extends ChangeNotifier {
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     _rebuildCaches();
 
+    var paymentChanged = false;
+    if (!isSavingsTransfer && paymentMethod.trim().isNotEmpty) {
+      final cleanMethod = paymentMethod.trim();
+      if (_lastPaymentMethod != cleanMethod) {
+        _lastPaymentMethod = cleanMethod;
+        paymentChanged = true;
+      }
+    }
+
     if (suggestQuickLog && !isSavingsTransfer) {
       final label = cleanNote.isNotEmpty ? cleanNote : category.label;
       final alreadyPinned = _quickLogs.any(
@@ -552,6 +731,9 @@ class BudgetController extends ChangeNotifier {
     }
 
     notifyListeners();
+    if (paymentChanged) {
+      await _storage.saveLastPaymentMethod(_lastPaymentMethod);
+    }
     await _storage.saveExpenses(_expenses);
     await _syncWidget();
   }
@@ -804,11 +986,16 @@ class BudgetController extends ChangeNotifier {
     _dailyBudget = 50.0;
     _currency = 'RM';
     _themeMode = ThemeMode.system;
-    _sarcasmLevel = 'Savage';
+    _sarcasmLevel = 'Cheeky';
     _resetDay = 'Monday';
     _remindersEnabled = true;
     _advisoryEnabled = true;
     _rewardsEnabled = true;
+    _blurBalances = false;
+    _lockHistoryEdit = false;
+    _lastPaymentMethod = 'Cash';
+    _upcomingFixedBills = 0.0;
+    _backupReminderDismissed = false;
     _savedBank = 0.0;
     _streak = 0;
     _lastCompletedDay = '';
@@ -837,6 +1024,11 @@ class BudgetController extends ChangeNotifier {
       'remindersEnabled': _remindersEnabled,
       'advisoryEnabled': _advisoryEnabled,
       'rewardsEnabled': _rewardsEnabled,
+      'blurBalances': _blurBalances,
+      'lockHistoryEdit': _lockHistoryEdit,
+      'lastPaymentMethod': _lastPaymentMethod,
+      'upcomingFixedBills': _upcomingFixedBills,
+      'backupReminderDismissed': _backupReminderDismissed,
       'savedBank': _savedBank,
       'streak': _streak,
       'lastCompletedDay': _lastCompletedDay,
@@ -870,8 +1062,18 @@ class BudgetController extends ChangeNotifier {
       final safeAvatar = avatars.contains(rawAvatar) ? rawAvatar : avatars.first;
 
       final rawSarcasm = decoded['sarcasmLevel'] as String? ?? _sarcasmLevel;
-      final safeSarcasm =
-          sarcasmLevels.contains(rawSarcasm) ? rawSarcasm : 'Savage';
+      final safeSarcasm = _normalizeSarcasm(rawSarcasm);
+
+      final rawBills =
+          (decoded['upcomingFixedBills'] as num?)?.toDouble() ?? 0.0;
+      final safeBills =
+          (rawBills.isFinite && rawBills >= 0 && rawBills <= maxAmount)
+              ? rawBills
+              : 0.0;
+
+      final rawPayment =
+          (decoded['lastPaymentMethod'] as String?)?.trim() ?? 'Cash';
+      final safePayment = rawPayment.isEmpty ? 'Cash' : rawPayment;
 
       final rawResetDay = decoded['resetDay'] as String? ?? _resetDay;
       final safeResetDay =
@@ -940,6 +1142,12 @@ class BudgetController extends ChangeNotifier {
       _remindersEnabled = decoded['remindersEnabled'] as bool? ?? true;
       _advisoryEnabled = decoded['advisoryEnabled'] as bool? ?? true;
       _rewardsEnabled = decoded['rewardsEnabled'] as bool? ?? true;
+      _blurBalances = decoded['blurBalances'] as bool? ?? false;
+      _lockHistoryEdit = decoded['lockHistoryEdit'] as bool? ?? false;
+      _lastPaymentMethod = safePayment;
+      _upcomingFixedBills = safeBills;
+      _backupReminderDismissed =
+          decoded['backupReminderDismissed'] as bool? ?? false;
       _savedBank = safeSavedBank;
       _streak = safeStreak;
       _lastCompletedDay = decoded['lastCompletedDay'] as String? ?? '';
@@ -961,6 +1169,11 @@ class BudgetController extends ChangeNotifier {
       await _storage.saveRemindersEnabled(_remindersEnabled);
       await _storage.saveAdvisoryEnabled(_advisoryEnabled);
       await _storage.saveRewardsEnabled(_rewardsEnabled);
+      await _storage.saveBlurBalances(_blurBalances);
+      await _storage.saveLockHistoryEdit(_lockHistoryEdit);
+      await _storage.saveLastPaymentMethod(_lastPaymentMethod);
+      await _storage.saveUpcomingFixedBills(_upcomingFixedBills);
+      await _storage.saveBackupReminderDismissed(_backupReminderDismissed);
       await _storage.saveSavedBank(_savedBank);
       await _storage.saveStreak(_streak);
       await _storage.saveLastCompletedDay(_lastCompletedDay);
@@ -975,6 +1188,208 @@ class BudgetController extends ChangeNotifier {
     } catch (_) {
       return false;
     }
+  }
+
+  String exportEncryptedBackup(String passphrase) {
+    return BackupService.encryptJson(exportJson(), passphrase);
+  }
+
+  Future<bool> importEncryptedBackup(String envelope, String passphrase) async {
+    try {
+      final plainJson = BackupService.decryptJson(envelope, passphrase);
+      return await importJson(plainJson);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  String exportCsv() => BackupService.toCsv(_expenses, _currency);
+
+  Future<void> loadSampleWeek() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final b = _dailyBudget > 0 ? _dailyBudget : 50.0;
+
+    DateTime at(int daysAgo, int hour, int minute) {
+      final d = today.subtract(Duration(days: daysAgo));
+      return DateTime(d.year, d.month, d.day, hour, minute);
+    }
+
+    final fixtures = <Expense>[
+      // 6 days ago: comfortably under budget (saved)
+      Expense(
+        id: 'sample-6-1',
+        category: ExpenseCategory.food,
+        amount: double.parse((b * 0.24).toStringAsFixed(2)),
+        createdAt: at(6, 12, 30),
+        note: 'Nasi lemak',
+        paymentMethod: 'QR',
+      ),
+      Expense(
+        id: 'sample-6-2',
+        category: ExpenseCategory.coffee,
+        amount: double.parse((b * 0.16).toStringAsFixed(2)),
+        createdAt: at(6, 15, 10),
+        note: 'Iced kopi',
+        paymentMethod: 'Cash',
+      ),
+      // 5 days ago: close-call (~10% left)
+      Expense(
+        id: 'sample-5-1',
+        category: ExpenseCategory.groceries,
+        amount: double.parse((b * 0.62).toStringAsFixed(2)),
+        createdAt: at(5, 18, 20),
+        note: 'Mini mart run',
+        paymentMethod: 'Card',
+      ),
+      Expense(
+        id: 'sample-5-2',
+        category: ExpenseCategory.food,
+        amount: double.parse((b * 0.28).toStringAsFixed(2)),
+        createdAt: at(5, 20, 5),
+        note: 'Mamak dinner',
+        paymentMethod: 'QR',
+      ),
+      // 4 days ago: exact zero left
+      Expense(
+        id: 'sample-4-1',
+        category: ExpenseCategory.fuel,
+        amount: double.parse((b * 0.6).toStringAsFixed(2)),
+        createdAt: at(4, 9, 15),
+        note: 'Petrol top-up',
+        paymentMethod: 'Card',
+      ),
+      Expense(
+        id: 'sample-4-2',
+        category: ExpenseCategory.food,
+        amount: double.parse((b * 0.4).toStringAsFixed(2)),
+        createdAt: at(4, 13, 0),
+        note: 'Chicken rice set',
+        paymentMethod: 'eWallet',
+      ),
+      // 3 days ago: overspent
+      Expense(
+        id: 'sample-3-1',
+        category: ExpenseCategory.shopping,
+        amount: double.parse((b * 0.96).toStringAsFixed(2)),
+        createdAt: at(3, 14, 45),
+        note: 'Weekend impulse buy',
+        paymentMethod: 'Card',
+      ),
+      Expense(
+        id: 'sample-3-2',
+        category: ExpenseCategory.coffee,
+        amount: double.parse((b * 0.3).toStringAsFixed(2)),
+        createdAt: at(3, 16, 20),
+        note: 'Iced latte',
+        paymentMethod: 'QR',
+      ),
+      // 2 days ago: under budget (saved) + savings transfer
+      Expense(
+        id: 'sample-2-1',
+        category: ExpenseCategory.food,
+        amount: double.parse((b * 0.36).toStringAsFixed(2)),
+        createdAt: at(2, 12, 15),
+        note: 'Mixed rice',
+        paymentMethod: 'QR',
+      ),
+      Expense(
+        id: 'sample-2-2',
+        category: ExpenseCategory.other,
+        amount: double.parse((b * 0.3).toStringAsFixed(2)),
+        createdAt: at(2, 21, 0),
+        note: 'Transferred to Savings',
+        paymentMethod: 'Bank',
+        isSavingsTransfer: true,
+      ),
+      // 1 day ago: under budget (saved)
+      Expense(
+        id: 'sample-1-1',
+        category: ExpenseCategory.transport,
+        amount: double.parse((b * 0.14).toStringAsFixed(2)),
+        createdAt: at(1, 8, 40),
+        note: 'MRT pass',
+        paymentMethod: 'eWallet',
+      ),
+      Expense(
+        id: 'sample-1-2',
+        category: ExpenseCategory.food,
+        amount: double.parse((b * 0.32).toStringAsFixed(2)),
+        createdAt: at(1, 13, 25),
+        note: 'Cafe lunch',
+        paymentMethod: 'QR',
+      ),
+      // Today: 2 QR scans + coffee
+      Expense(
+        id: 'sample-0-1',
+        category: ExpenseCategory.coffee,
+        amount: double.parse((b * 0.16).toStringAsFixed(2)),
+        createdAt: DateTime(now.year, now.month, now.day, 8, 30),
+        note: 'Morning latte',
+        paymentMethod: 'QR',
+      ),
+      Expense(
+        id: 'sample-0-2',
+        category: ExpenseCategory.food,
+        amount: double.parse((b * 0.24).toStringAsFixed(2)),
+        createdAt: DateTime(now.year, now.month, now.day, 12, 45),
+        note: 'Lunch bowl',
+        paymentMethod: 'QR',
+      ),
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    final sampleQuickLogs = <QuickLogShortcut>[
+      QuickLogShortcut(
+        id: 'sample-ql-1',
+        category: ExpenseCategory.coffee,
+        amount: double.parse((b * 0.16).toStringAsFixed(0)),
+        label: 'Iced Latte',
+      ),
+      QuickLogShortcut(
+        id: 'sample-ql-2',
+        category: ExpenseCategory.food,
+        amount: double.parse((b * 0.24).toStringAsFixed(0)),
+        label: 'Lunch',
+      ),
+      QuickLogShortcut(
+        id: 'sample-ql-3',
+        category: ExpenseCategory.transport,
+        amount: double.parse((b * 0.1).toStringAsFixed(0)),
+        label: 'MRT',
+      ),
+    ];
+
+    final newSavedDays = <String>{
+      dayKey(today.subtract(const Duration(days: 6))),
+      dayKey(today.subtract(const Duration(days: 5))),
+      dayKey(today.subtract(const Duration(days: 4))),
+      dayKey(today.subtract(const Duration(days: 2))),
+      dayKey(today.subtract(const Duration(days: 1))),
+    };
+    final newOverDays = <String>{
+      dayKey(today.subtract(const Duration(days: 3))),
+    };
+
+    _expenses = fixtures;
+    _quickLogs = sampleQuickLogs;
+    _savedDays = newSavedDays;
+    _overDays = newOverDays;
+    _streak = 2;
+    _savedBank = double.parse((b * 1.45).toStringAsFixed(2));
+    _lastCompletedDay = dayKey(today.subtract(const Duration(days: 1)));
+    _pendingQuickSuggest = null;
+    _rebuildCaches();
+
+    await _storage.saveExpenses(_expenses);
+    await _storage.saveQuickLogs(_quickLogs);
+    await _storage.saveDaySet(true, _savedDays);
+    await _storage.saveDaySet(false, _overDays);
+    await _storage.saveStreak(_streak);
+    await _storage.saveSavedBank(_savedBank);
+    await _storage.saveLastCompletedDay(_lastCompletedDay);
+
+    notifyListeners();
+    await _syncWidget();
   }
 
   String formatAmount(double amount) {

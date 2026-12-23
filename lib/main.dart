@@ -26,15 +26,35 @@ class QuickBudgetApp extends StatefulWidget {
 }
 
 class _QuickBudgetAppState extends State<QuickBudgetApp> {
+  static const _privacyChannel = MethodChannel('com.example.quick_budget/privacy');
+  static const _fallbackSeed = Color(0xFF0B6E4F);
+
   final BudgetController _controller = BudgetController();
   late ThemeMode _themeMode = _controller.themeMode;
-  static const _fallbackSeed = Color(0xFF0B6E4F);
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_handleThemeModeChange);
-    _controller.init();
+    _initController();
+  }
+
+  Future<void> _initController() async {
+    await _controller.init();
+    if (_controller.blurBalances) {
+      await _syncSecureFlag(true);
+    }
+  }
+
+  Future<void> _syncSecureFlag(bool enabled) async {
+    try {
+      await _privacyChannel.invokeMethod<void>(
+        'setSecureFlag',
+        {'enabled': enabled},
+      );
+    } catch (_) {
+      // Safe no-op on non-Android platforms or during tests.
+    }
   }
 
   void _handleThemeModeChange() {
@@ -70,6 +90,8 @@ class _QuickBudgetAppState extends State<QuickBudgetApp> {
           title: 'Quick Budget',
           debugShowCheckedModeBanner: false,
           themeMode: _themeMode,
+          themeAnimationDuration: const Duration(milliseconds: 280),
+          themeAnimationCurve: Curves.easeOutCubic,
           theme: ThemeData(
             useMaterial3: true,
             colorScheme: lightScheme,
@@ -78,7 +100,10 @@ class _QuickBudgetAppState extends State<QuickBudgetApp> {
             useMaterial3: true,
             colorScheme: darkScheme,
           ),
-          home: _MainShell(controller: _controller),
+          home: _MainShell(
+            controller: _controller,
+            onSyncSecureFlag: _syncSecureFlag,
+          ),
         );
       },
     );
@@ -86,9 +111,13 @@ class _QuickBudgetAppState extends State<QuickBudgetApp> {
 }
 
 class _MainShell extends StatefulWidget {
-  const _MainShell({required this.controller});
+  const _MainShell({
+    required this.controller,
+    required this.onSyncSecureFlag,
+  });
 
   final BudgetController controller;
+  final Future<void> Function(bool enabled) onSyncSecureFlag;
 
   @override
   State<_MainShell> createState() => _MainShellState();
@@ -221,6 +250,12 @@ class _MainShellState extends State<_MainShell> {
     textController.dispose();
   }
 
+  Future<void> _toggleBlurBalances() async {
+    final next = !widget.controller.blurBalances;
+    await widget.controller.setBlurBalances(next);
+    await widget.onSyncSecureFlag(next);
+  }
+
   void _cycleThemeMode() {
     final current = widget.controller.themeMode;
     final next = switch (current) {
@@ -230,6 +265,12 @@ class _MainShellState extends State<_MainShell> {
     };
     widget.controller.setThemeMode(next);
   }
+
+  String _themeTooltip(ThemeMode mode) => switch (mode) {
+        ThemeMode.system => 'Theme: System (tap for Light)',
+        ThemeMode.light => 'Theme: Light (tap for Dark)',
+        ThemeMode.dark => 'Theme: Dark (tap for System)',
+      };
 
   IconData _themeIcon(ThemeMode mode) => switch (mode) {
         ThemeMode.system => Icons.brightness_auto_rounded,
@@ -297,44 +338,42 @@ class _MainShellState extends State<_MainShell> {
 
         return Scaffold(
           appBar: AppBar(
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    titles[_selectedIndex],
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                if (_selectedIndex == 0) ...[
-                  const SizedBox(width: 8),
-                  ActionChip(
-                    avatar: const Icon(Icons.shield_outlined, size: 14),
-                    label: const Text('Private', style: TextStyle(fontSize: 11)),
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    onPressed: () {
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              '🛡️ 100% on-device • No ads • Data never leaves your phone',
-                            ),
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                    },
-                  ),
-                ],
-              ],
+            title: Text(
+              titles[_selectedIndex],
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             actions: [
               IconButton(
-                tooltip: 'Switch theme (${controller.themeMode.name})',
+                tooltip: controller.blurBalances
+                    ? 'Show balances'
+                    : 'Blur balances & hide app preview',
+                onPressed: _toggleBlurBalances,
+                icon: Icon(
+                  controller.blurBalances
+                      ? Icons.visibility_off_rounded
+                      : Icons.visibility_rounded,
+                ),
+              ),
+              IconButton(
+                tooltip: _themeTooltip(controller.themeMode),
                 onPressed: _cycleThemeMode,
-                icon: Icon(_themeIcon(controller.themeMode)),
+                icon: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutBack,
+                  switchOutCurve: Curves.easeIn,
+                  transitionBuilder: (child, animation) {
+                    return RotationTransition(
+                      turns: Tween<double>(begin: 0.75, end: 1.0)
+                          .animate(animation),
+                      child: ScaleTransition(scale: animation, child: child),
+                    );
+                  },
+                  child: Icon(
+                    _themeIcon(controller.themeMode),
+                    key: ValueKey(controller.themeMode),
+                  ),
+                ),
               ),
             ],
           ),
