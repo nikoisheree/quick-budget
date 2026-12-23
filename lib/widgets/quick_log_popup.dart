@@ -60,6 +60,7 @@ class _QuickLogPopupState extends State<_QuickLogPopup> {
   }
 
   void _adjust(double delta) {
+    HapticFeedback.selectionClick();
     final current = double.tryParse(_amountController.text.trim()) ?? 0.0;
     final next = (current + delta).clamp(0.0, 1000000.0);
     setState(() {
@@ -76,6 +77,7 @@ class _QuickLogPopupState extends State<_QuickLogPopup> {
       setState(() => _amountError = 'Enter a price above 0');
       return;
     }
+    HapticFeedback.lightImpact();
     final messenger = ScaffoldMessenger.of(context);
     final controller = widget.controller;
     final shortcut = widget.shortcut;
@@ -250,6 +252,7 @@ class _QuickLogPopupState extends State<_QuickLogPopup> {
                       '${widget.controller.currency}${value.toStringAsFixed(value.truncateToDouble() == value ? 0 : 2)}',
                     ),
                     onPressed: () {
+                      HapticFeedback.selectionClick();
                       setState(() {
                         _amountController.text =
                             value.truncateToDouble() == value
@@ -278,7 +281,10 @@ class _QuickLogPopupState extends State<_QuickLogPopup> {
                 return ChoiceChip(
                   label: Text(method),
                   selected: _paymentMethod == method,
-                  onSelected: (_) => setState(() => _paymentMethod = method),
+                  onSelected: (_) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _paymentMethod = method);
+                  },
                 );
               }).toList(),
             ),

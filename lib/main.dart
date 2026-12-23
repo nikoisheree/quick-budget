@@ -251,12 +251,14 @@ class _MainShellState extends State<_MainShell> {
   }
 
   Future<void> _toggleBlurBalances() async {
+    HapticFeedback.selectionClick();
     final next = !widget.controller.blurBalances;
     await widget.controller.setBlurBalances(next);
     await widget.onSyncSecureFlag(next);
   }
 
   void _cycleThemeMode() {
+    HapticFeedback.selectionClick();
     final current = widget.controller.themeMode;
     final next = switch (current) {
       ThemeMode.system => ThemeMode.light,
@@ -323,18 +325,18 @@ class _MainShellState extends State<_MainShell> {
         }
 
         final titles = ['Quick Budget', 'History', 'Awards', 'Settings'];
-        final body = switch (_selectedIndex) {
-          0 => HomeScreen(
-              controller: controller,
-              onEditBudget: _showEditBudgetDialog,
-            ),
-          1 => HistoryScreen(controller: controller),
-          2 => AwardsScreen(controller: controller),
-          _ => SettingsScreen(
-              controller: controller,
-              onEditBudget: _showEditBudgetDialog,
-            ),
-        };
+        final tabs = <Widget>[
+          HomeScreen(
+            controller: controller,
+            onEditBudget: _showEditBudgetDialog,
+          ),
+          HistoryScreen(controller: controller),
+          AwardsScreen(controller: controller),
+          SettingsScreen(
+            controller: controller,
+            onEditBudget: _showEditBudgetDialog,
+          ),
+        ];
 
         return Scaffold(
           appBar: AppBar(
@@ -377,24 +379,16 @@ class _MainShellState extends State<_MainShell> {
               ),
             ],
           ),
-          body: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 280),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) {
-              final slide = Tween<Offset>(
-                begin: const Offset(0, 0.03),
-                end: Offset.zero,
-              ).animate(animation);
-              return FadeTransition(
-                opacity: animation,
-                child: SlideTransition(position: slide, child: child),
+          body: IndexedStack(
+            index: _selectedIndex,
+            children: List.generate(tabs.length, (i) {
+              return AnimatedOpacity(
+                opacity: _selectedIndex == i ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                child: tabs[i],
               );
-            },
-            child: KeyedSubtree(
-              key: ValueKey(_selectedIndex),
-              child: body,
-            ),
+            }),
           ),
           floatingActionButton: _selectedIndex == 3
               ? null
@@ -408,8 +402,11 @@ class _MainShellState extends State<_MainShell> {
                 ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: _selectedIndex,
-            onDestinationSelected: (index) =>
-                setState(() => _selectedIndex = index),
+            onDestinationSelected: (index) {
+              if (index == _selectedIndex) return;
+              HapticFeedback.selectionClick();
+              setState(() => _selectedIndex = index);
+            },
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.account_balance_wallet_outlined),

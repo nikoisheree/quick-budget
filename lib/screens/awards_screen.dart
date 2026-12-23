@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../state/budget_controller.dart';
@@ -174,9 +175,12 @@ class _AwardsScreenState extends State<AwardsScreen> {
         ? const Color(0xFFFFCC80)
         : const Color(0xFF8D4E00);
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-      children: [
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+          children: [
         Card(
           elevation: 0,
           color: colors.primaryContainer.withAlpha(180),
@@ -455,37 +459,91 @@ class _AwardsScreenState extends State<AwardsScreen> {
                       DayHeat.none => colors.onSurfaceVariant,
                     };
 
-                    return GestureDetector(
-                      onTap: () {
-                        final label = _dayFormat.format(dt);
-                        final msg = heat == DayHeat.none
-                            ? '$label: No spending logged yet'
-                            : heat == DayHeat.over
-                                ? '$label: Used ${_mask(controller.formatAmount(daySpent))} (Over by ${_mask(controller.formatAmount(daySpent - controller.dailyBudget))})'
-                                : '$label: Used ${_mask(controller.formatAmount(daySpent))} • Saved ${_mask(controller.formatAmount(daySaved))}';
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(msg),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                      },
-                      child: Container(
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: bg,
-                          borderRadius: BorderRadius.circular(10),
-                          border: isToday
-                              ? Border.all(color: colors.primary, width: 2)
-                              : null,
-                        ),
-                        child: Text(
-                          '$day',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: fg,
+                    final heatSemantic = switch (heat) {
+                      DayHeat.over => 'over budget',
+                      DayHeat.closeCall => 'close call',
+                      DayHeat.saved => 'saved under budget',
+                      DayHeat.none => 'no spending logged',
+                    };
+
+                    return Semantics(
+                      button: true,
+                      label:
+                          '${_dayFormat.format(dt)}${isToday ? ', today' : ''}, $heatSemantic',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          final label = _dayFormat.format(dt);
+                          final msg = heat == DayHeat.none
+                              ? '$label: No spending logged yet'
+                              : heat == DayHeat.over
+                                  ? '$label: Used ${_mask(controller.formatAmount(daySpent))} (Over by ${_mask(controller.formatAmount(daySpent - controller.dailyBudget))})'
+                                  : '$label: Used ${_mask(controller.formatAmount(daySpent))} • Saved ${_mask(controller.formatAmount(daySaved))}';
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(msg),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                        },
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: bg,
+                            borderRadius: BorderRadius.circular(10),
+                            border: isToday
+                                ? Border.all(color: colors.primary, width: 2)
+                                : null,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '$day',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: fg,
+                                  height: 1.0,
+                                ),
+                              ),
+                              if (heat != DayHeat.none) ...[
+                                const SizedBox(height: 2),
+                                switch (heat) {
+                                  DayHeat.saved => Container(
+                                      width: 5,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        color: fg,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  DayHeat.closeCall => Container(
+                                      width: 5,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: fg,
+                                          width: 1.2,
+                                        ),
+                                      ),
+                                    ),
+                                  DayHeat.over => Text(
+                                      '×',
+                                      style: TextStyle(
+                                        fontSize: 8,
+                                        fontWeight: FontWeight.w900,
+                                        color: fg,
+                                        height: 0.9,
+                                      ),
+                                    ),
+                                  DayHeat.none => const SizedBox.shrink(),
+                                },
+                              ],
+                            ],
                           ),
                         ),
                       ),
@@ -577,6 +635,8 @@ class _AwardsScreenState extends State<AwardsScreen> {
           },
         ),
       ],
+        ),
+      ),
     );
   }
 

@@ -653,6 +653,7 @@ class BudgetController extends ChangeNotifier {
     _blurBalances = value;
     notifyListeners();
     await _storage.saveBlurBalances(value);
+    await _syncWidget();
   }
 
   Future<void> setLockHistoryEdit(bool value) async {
@@ -674,6 +675,7 @@ class BudgetController extends ChangeNotifier {
     _upcomingFixedBills = amount;
     notifyListeners();
     await _storage.saveUpcomingFixedBills(amount);
+    await _syncWidget();
   }
 
   Future<void> dismissBackupReminder() async {
@@ -1405,6 +1407,10 @@ class BudgetController extends ChangeNotifier {
       dailyBudget: _dailyBudget,
       spentToday: spentToday,
       currency: _currency,
+      paceLabel: paceLabel,
+      streak: _streak,
+      moodEmoji: moodEmoji,
+      blurBalances: _blurBalances,
     );
   }
 }

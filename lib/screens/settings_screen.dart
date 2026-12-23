@@ -261,9 +261,12 @@ class SettingsScreen extends StatelessWidget {
           ),
         );
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-      children: [
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+          children: [
         Card(
           elevation: 0,
           color: colors.primaryContainer.withAlpha(180),
@@ -274,18 +277,27 @@ class SettingsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                GestureDetector(
-                  onTap: () {
-                    final list = BudgetController.avatars;
-                    final idx = list.indexOf(controller.profileAvatar);
-                    controller.setProfile(avatar: list[(idx + 1) % list.length]);
-                  },
-                  child: CircleAvatar(
-                    radius: 28,
-                    backgroundColor: colors.surface.withAlpha(180),
-                    child: Text(
-                      controller.profileAvatar,
-                      style: const TextStyle(fontSize: 30),
+                Semantics(
+                  button: true,
+                  label:
+                      'Profile avatar ${controller.profileAvatar}. Tap to change.',
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      final list = BudgetController.avatars;
+                      final idx = list.indexOf(controller.profileAvatar);
+                      controller.setProfile(
+                        avatar: list[(idx + 1) % list.length],
+                      );
+                    },
+                    child: CircleAvatar(
+                      radius: 28,
+                      backgroundColor: colors.surface.withAlpha(180),
+                      child: Text(
+                        controller.profileAvatar,
+                        style: const TextStyle(fontSize: 30),
+                      ),
                     ),
                   ),
                 ),
@@ -760,6 +772,8 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       ],
+        ),
+      ),
     );
   }
 }

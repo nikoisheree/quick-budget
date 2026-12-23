@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../models/expense.dart';
@@ -62,9 +63,12 @@ class HomeScreen extends StatelessWidget {
     final suggest = controller.pendingQuickSuggest;
     final remaining = controller.remainingToday;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-      children: [
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+          children: [
         BudgetCard(
           controller: controller,
           onEditBudget: onEditBudget,
@@ -105,6 +109,7 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(width: 8),
                     FilledButton.tonal(
                       onPressed: () {
+                        HapticFeedback.lightImpact();
                         controller.transferToSavings(remaining);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
@@ -228,66 +233,72 @@ class HomeScreen extends StatelessWidget {
             itemCount: quickLogs.length,
             itemBuilder: (context, index) {
               final q = quickLogs[index];
-              return Stack(
-                children: [
-                  Material(
-                    color: colors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(20),
-                    child: InkWell(
+              return _ScaleBounce(
+                child: Stack(
+                  children: [
+                    Material(
+                      color: colors.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(20),
-                      onTap: () => showQuickLogPopup(
-                        context: context,
-                        controller: controller,
-                        shortcut: q,
-                      ),
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              CircleAvatar(
-                                radius: 18,
-                                backgroundColor: q.category.color.withAlpha(40),
-                                child: Icon(
-                                  q.category.icon,
-                                  color: q.category.color,
-                                  size: 20,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          showQuickLogPopup(
+                            context: context,
+                            controller: controller,
+                            shortcut: q,
+                          );
+                        },
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor:
+                                      q.category.color.withAlpha(40),
+                                  child: Icon(
+                                    q.category.icon,
+                                    color: q.category.color,
+                                    size: 20,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                q.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
+                                const SizedBox(height: 6),
+                                Text(
+                                  q.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                _mask(controller.formatAmount(q.amount)),
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: colors.onSurfaceVariant,
+                                Text(
+                                  _mask(controller.formatAmount(q.amount)),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    child: IconButton(
-                      tooltip: 'Remove shortcut',
-                      visualDensity: VisualDensity.compact,
-                      iconSize: 16,
-                      icon: Icon(Icons.close_rounded, color: colors.outline),
-                      onPressed: () => controller.removeQuickLog(q.id),
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: IconButton(
+                        tooltip: 'Remove shortcut',
+                        visualDensity: VisualDensity.compact,
+                        iconSize: 16,
+                        icon: Icon(Icons.close_rounded, color: colors.outline),
+                        onPressed: () => controller.removeQuickLog(q.id),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               );
             },
           ),
@@ -447,6 +458,36 @@ class HomeScreen extends StatelessWidget {
             );
           }),
       ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ScaleBounce extends StatefulWidget {
+  const _ScaleBounce({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ScaleBounce> createState() => _ScaleBounceState();
+}
+
+class _ScaleBounceState extends State<_ScaleBounce> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => setState(() => _pressed = true),
+      onPointerUp: (_) => setState(() => _pressed = false),
+      onPointerCancel: (_) => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.94 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
     );
   }
 }

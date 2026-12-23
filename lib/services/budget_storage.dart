@@ -411,6 +411,10 @@ class BudgetStorage {
     required double dailyBudget,
     required double spentToday,
     required String currency,
+    String paceLabel = 'On Track',
+    int streak = 0,
+    String moodEmoji = '😎',
+    bool blurBalances = false,
   }) async {
     final safeBudget =
         dailyBudget.isFinite && dailyBudget >= 0 ? dailyBudget : 0.0;
@@ -442,6 +446,10 @@ class BudgetStorage {
       );
       await HomeWidget.saveWidgetData<int>('progress', progress);
       await HomeWidget.saveWidgetData<bool>('is_over', remaining < 0);
+      await HomeWidget.saveWidgetData<String>('pace_label', paceLabel);
+      await HomeWidget.saveWidgetData<int>('streak', streak >= 0 ? streak : 0);
+      await HomeWidget.saveWidgetData<String>('mood_emoji', moodEmoji);
+      await HomeWidget.saveWidgetData<bool>('blur_balances', blurBalances);
       await HomeWidget.saveWidgetData<String>('last_updated_day', _todayKey());
       await HomeWidget.updateWidget(androidName: androidWidgetName);
     } catch (_) {

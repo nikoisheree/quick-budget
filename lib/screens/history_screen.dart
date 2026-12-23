@@ -95,10 +95,13 @@ class HistoryScreen extends StatelessWidget {
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-      itemCount: days.length,
-      itemBuilder: (context, index) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: ListView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+          itemCount: days.length,
+          itemBuilder: (context, index) {
         final day = days[index];
         final items = grouped[day]!;
         final dayTotal = items.fold(0.0, (sum, e) => sum + e.amount);
@@ -247,6 +250,8 @@ class HistoryScreen extends StatelessWidget {
           ),
         );
       },
+        ),
+      ),
     );
   }
 }

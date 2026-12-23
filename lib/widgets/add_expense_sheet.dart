@@ -141,6 +141,7 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
       return;
     }
     setState(() => _amountError = null);
+    HapticFeedback.lightImpact();
 
     if (_isEditing) {
       await widget.controller.updateExpense(
@@ -240,6 +241,7 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
               onChanged: (_) {
                 if (_amountError != null) {
                   setState(() => _amountError = null);
+    HapticFeedback.lightImpact();
                 }
               },
               onSubmitted: (_) => _save(),
@@ -254,6 +256,7 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
                 return ActionChip(
                   label: Text(label),
                   onPressed: () {
+                    HapticFeedback.selectionClick();
                     setState(() {
                       _amountController.text = value.toStringAsFixed(0);
                       _amountError = null;
@@ -269,7 +272,10 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
                 return ChoiceChip(
                   label: Text(method),
                   selected: _paymentMethod == method,
-                  onSelected: (_) => setState(() => _paymentMethod = method),
+                  onSelected: (_) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _paymentMethod = method);
+                  },
                 );
               }).toList(),
             ),

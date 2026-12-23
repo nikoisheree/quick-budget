@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../state/budget_controller.dart';
 
@@ -156,59 +157,84 @@ class BudgetCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
-                  child: controller.blurBalances
-                      ? Text(
-                          '••••',
-                          style: theme.textTheme.displayMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 2,
-                            color: isOver
-                                ? colors.error
-                                : colors.onPrimaryContainer,
-                          ),
-                        )
-                      : TweenAnimationBuilder<double>(
-                          tween: Tween<double>(end: remaining),
-                          duration: const Duration(milliseconds: 450),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, value, _) {
-                            return Text(
-                              controller.formatAmount(value),
-                              style: theme.textTheme.displayMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -1,
-                                color: isOver
-                                    ? colors.error
-                                    : colors.onPrimaryContainer,
-                              ),
-                            );
-                          },
-                        ),
-                ),
-                GestureDetector(
-                  onTap: () {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        SnackBar(
-                          content: Text(controller.moodMessage),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                  },
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    transitionBuilder: (child, anim) => ScaleTransition(
-                      scale: CurvedAnimation(
-                        parent: anim,
-                        curve: Curves.easeOutBack,
-                      ),
-                      child: FadeTransition(opacity: anim, child: child),
+                    duration: const Duration(milliseconds: 240),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, anim) =>
+                        FadeTransition(opacity: anim, child: child),
+                    layoutBuilder: (currentChild, previousChildren) => Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        ...previousChildren,
+                        if (currentChild != null) currentChild,
+                      ],
                     ),
-                    child: Text(
-                      controller.moodEmoji,
-                      key: ValueKey(controller.moodEmoji),
-                      style: const TextStyle(fontSize: 42),
+                    child: controller.blurBalances
+                        ? Text(
+                            '••••',
+                            key: const ValueKey('blurred'),
+                            style: theme.textTheme.displayMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 2,
+                              color: isOver
+                                  ? colors.error
+                                  : colors.onPrimaryContainer,
+                            ),
+                          )
+                        : TweenAnimationBuilder<double>(
+                            key: const ValueKey('visible'),
+                            tween: Tween<double>(end: remaining),
+                            duration: const Duration(milliseconds: 450),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, value, _) {
+                              return Text(
+                                controller.formatAmount(value),
+                                style: theme.textTheme.displayMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -1,
+                                  color: isOver
+                                      ? colors.error
+                                      : colors.onPrimaryContainer,
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ),
+                Semantics(
+                  button: true,
+                  label: 'Daily mood ${controller.moodEmoji}. Tap for tip.',
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: Text(controller.moodMessage),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        transitionBuilder: (child, anim) => ScaleTransition(
+                          scale: CurvedAnimation(
+                            parent: anim,
+                            curve: Curves.easeOutBack,
+                          ),
+                          child: FadeTransition(opacity: anim, child: child),
+                        ),
+                        child: Text(
+                          controller.moodEmoji,
+                          key: ValueKey(controller.moodEmoji),
+                          style: const TextStyle(fontSize: 42),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -221,20 +247,27 @@ class BudgetCard extends StatelessWidget {
                 height: 14,
                 width: double.infinity,
                 color: colors.surface.withAlpha(190),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(end: progress),
-                  duration: const Duration(milliseconds: 520),
+                child: TweenAnimationBuilder<Color?>(
+                  tween: ColorTween(end: barColor),
+                  duration: const Duration(milliseconds: 380),
                   curve: Curves.easeOutCubic,
-                  builder: (context, value, _) {
-                    return FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: value.clamp(0.0, 1.0),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: barColor,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
+                  builder: (context, animatedColor, _) {
+                    return TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: progress),
+                      duration: const Duration(milliseconds: 520),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, value, _) {
+                        return FractionallySizedBox(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: value.clamp(0.0, 1.0),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: animatedColor ?? barColor,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        );
+                      },
                     );
                   },
                 ),
