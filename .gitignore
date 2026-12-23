@@ -33,3 +33,7 @@ android/app/profile
 android/app/release
 android/local.properties
 android/.gradle/
+*.jks
+*.keystore
+android/key.properties
+android/app/upload-keystore.jks

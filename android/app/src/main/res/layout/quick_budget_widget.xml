@@ -25,8 +25,8 @@
 
         <TextView
             android:id="@+id/widget_add_btn"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="@drawable/widget_add_btn_bg"
             android:contentDescription="Add expense"
             android:gravity="center"
@@ -41,9 +41,13 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:autoSizeMaxTextSize="32sp"
+        android:autoSizeMinTextSize="18sp"
+        android:autoSizeStepGranularity="2sp"
+        android:autoSizeTextType="uniform"
         android:gravity="center_vertical"
         android:maxLines="1"
-        android:text="RM50"
+        android:text="--"
         android:textColor="@color/widget_accent"
         android:textSize="32sp"
         android:textStyle="bold" />
@@ -71,7 +75,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Spent RM0"
+            android:text="Spent --"
             android:textColor="@color/widget_text_muted"
             android:textSize="12sp" />
 
@@ -79,7 +83,7 @@
             android:id="@+id/widget_budget"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Budget RM50"
+            android:text="Budget --"
             android:textColor="@color/widget_text_muted"
             android:textSize="12sp" />
     </LinearLayout>

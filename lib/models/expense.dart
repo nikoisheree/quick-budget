@@ -84,6 +84,7 @@ class Expense {
     required this.createdAt,
     this.note = '',
     this.paymentMethod = 'Cash',
+    this.isSavingsTransfer = false,
   });
 
   final String id;
@@ -92,6 +93,7 @@ class Expense {
   final DateTime createdAt;
   final String note;
   final String paymentMethod;
+  final bool isSavingsTransfer;
 
   Expense copyWith({
     String? id,
@@ -100,6 +102,7 @@ class Expense {
     DateTime? createdAt,
     String? note,
     String? paymentMethod,
+    bool? isSavingsTransfer,
   }) {
     return Expense(
       id: id ?? this.id,
@@ -108,6 +111,7 @@ class Expense {
       createdAt: createdAt ?? this.createdAt,
       note: note ?? this.note,
       paymentMethod: paymentMethod ?? this.paymentMethod,
+      isSavingsTransfer: isSavingsTransfer ?? this.isSavingsTransfer,
     );
   }
 
@@ -119,17 +123,39 @@ class Expense {
       'createdAt': createdAt.toIso8601String(),
       'note': note,
       'paymentMethod': paymentMethod,
+      'isSavingsTransfer': isSavingsTransfer,
     };
   }
 
   factory Expense.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    if (id is! String || id.trim().isEmpty) {
+      throw const FormatException('Expense id must be a non-empty string.');
+    }
+
+    final rawAmount = json['amount'];
+    if (rawAmount is! num) {
+      throw const FormatException('Expense amount must be numeric.');
+    }
+    final amount = rawAmount.toDouble();
+    if (!amount.isFinite || amount <= 0) {
+      throw const FormatException('Expense amount must be finite and > 0.');
+    }
+
+    final rawDate = json['createdAt'];
+    final parsedDate = rawDate is String ? DateTime.tryParse(rawDate) : null;
+    if (parsedDate == null) {
+      throw const FormatException('Expense createdAt must be a valid ISO date.');
+    }
+
     return Expense(
-      id: json['id'] as String,
+      id: id,
       category: ExpenseCategory.fromName(json['category'] as String? ?? 'other'),
-      amount: (json['amount'] as num).toDouble(),
-      createdAt: DateTime.parse(json['createdAt'] as String),
+      amount: amount,
+      createdAt: parsedDate.toLocal(),
       note: json['note'] as String? ?? '',
       paymentMethod: json['paymentMethod'] as String? ?? 'Cash',
+      isSavingsTransfer: json['isSavingsTransfer'] as bool? ?? false,
     );
   }
 }
@@ -157,11 +183,30 @@ class QuickLogShortcut {
   }
 
   factory QuickLogShortcut.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    if (id is! String || id.trim().isEmpty) {
+      throw const FormatException('QuickLogShortcut id must be non-empty.');
+    }
+
+    final rawAmount = json['amount'];
+    if (rawAmount is! num) {
+      throw const FormatException('QuickLogShortcut amount must be numeric.');
+    }
+    final amount = rawAmount.toDouble();
+    if (!amount.isFinite || amount <= 0) {
+      throw const FormatException(
+        'QuickLogShortcut amount must be finite and > 0.',
+      );
+    }
+
+    final category =
+        ExpenseCategory.fromName(json['category'] as String? ?? 'other');
+    final rawLabel = (json['label'] as String?)?.trim() ?? '';
     return QuickLogShortcut(
-      id: json['id'] as String? ?? '',
-      category: ExpenseCategory.fromName(json['category'] as String? ?? 'other'),
-      amount: (json['amount'] as num?)?.toDouble() ?? 0,
-      label: json['label'] as String? ?? 'Item',
+      id: id,
+      category: category,
+      amount: amount,
+      label: rawLabel.isEmpty ? category.label : rawLabel,
     );
   }
 }

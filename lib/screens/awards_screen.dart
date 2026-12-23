@@ -3,10 +3,35 @@ import 'package:intl/intl.dart';
 
 import '../state/budget_controller.dart';
 
-class AwardsScreen extends StatelessWidget {
+class AwardsScreen extends StatefulWidget {
   const AwardsScreen({super.key, required this.controller});
 
   final BudgetController controller;
+
+  @override
+  State<AwardsScreen> createState() => _AwardsScreenState();
+}
+
+class _AwardsScreenState extends State<AwardsScreen> {
+  static final _monthFormat = DateFormat('MMMM yyyy');
+  static final _dayFormat = DateFormat('d MMM');
+
+  late DateTime _viewMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _viewMonth = DateTime(now.year, now.month, 1);
+  }
+
+  BudgetController get controller => widget.controller;
+
+  void _shiftMonth(int delta) {
+    setState(() {
+      _viewMonth = DateTime(_viewMonth.year, _viewMonth.month + delta, 1);
+    });
+  }
 
   void _showDuoDialog(
     BuildContext context, {
@@ -62,9 +87,11 @@ class AwardsScreen extends StatelessWidget {
               ),
               child: Text(
                 xp,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFFC75100),
+                  color: theme.brightness == Brightness.dark
+                      ? const Color(0xFFFFB74D)
+                      : const Color(0xFFC75100),
                 ),
               ),
             ),
@@ -126,10 +153,12 @@ class AwardsScreen extends StatelessWidget {
     final tier = controller.currentTier;
     final badges = controller.badges;
     final now = DateTime.now();
-    final monthLabel = DateFormat('MMMM yyyy').format(now);
-    final firstDay = DateTime(now.year, now.month, 1);
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
+    final monthLabel = _monthFormat.format(_viewMonth);
+    final firstDay = DateTime(_viewMonth.year, _viewMonth.month, 1);
+    final daysInMonth = DateTime(_viewMonth.year, _viewMonth.month + 1, 0).day;
     final leadingBlanks = firstDay.weekday - 1; // Monday = 0
+    final mUsed = controller.monthlyUsed(_viewMonth.year, _viewMonth.month);
+    final mSaved = controller.monthlySaved(_viewMonth.year, _viewMonth.month);
     final nextText = controller.totalSaved >= 1000
         ? 'Max tier reached!'
         : '${controller.formatAmount(tier.max - controller.totalSaved)} more to next tier';
@@ -149,11 +178,15 @@ class AwardsScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      'Savings Tier',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colors.onPrimaryContainer,
+                    Flexible(
+                      child: Text(
+                        'Savings Tier',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: colors.onPrimaryContainer,
+                        ),
                       ),
                     ),
                     const Spacer(),
@@ -168,10 +201,12 @@ class AwardsScreen extends StatelessWidget {
                       ),
                       child: Text(
                         '🔥 ${controller.streak}-day streak',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFFC75100),
+                          color: theme.brightness == Brightness.dark
+                              ? const Color(0xFFFFB74D)
+                              : const Color(0xFFC75100),
                         ),
                       ),
                     ),
@@ -242,17 +277,90 @@ class AwardsScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      monthLabel,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    IconButton(
+                      tooltip: 'Previous month',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.chevron_left_rounded),
+                      onPressed: () => _shiftMonth(-1),
+                    ),
+                    Expanded(
+                      child: Text(
+                        monthLabel,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      '${controller.unlockedBadgeCount}/${badges.length} badges',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                    IconButton(
+                      tooltip: 'Next month',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.chevron_right_rounded),
+                      onPressed: () => _shiftMonth(1),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer.withAlpha(150),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Saved this month',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onPrimaryContainer,
+                              ),
+                            ),
+                            Text(
+                              controller.formatAmount(mSaved),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: colors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.surface,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Used this month',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            Text(
+                              controller.formatAmount(mUsed),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -289,15 +397,17 @@ class AwardsScreen extends StatelessWidget {
                       return const SizedBox.shrink();
                     }
                     final day = index - leadingBlanks + 1;
-                    final dt = DateTime(now.year, now.month, day);
+                    final dt = DateTime(_viewMonth.year, _viewMonth.month, day);
                     final key = BudgetController.dayKey(dt);
-                    final isToday = day == now.day;
+                    final isToday = dt.year == now.year &&
+                        dt.month == now.month &&
+                        dt.day == now.day;
+                    final daySpent = controller.spentForDay(dt);
+                    final daySaved = controller.savedForDay(dt);
                     final isSaved = controller.savedDays.contains(key) ||
-                        (isToday &&
-                            controller.hasActivityToday &&
-                            !controller.isOverBudget);
+                        (daySpent > 0 && daySpent <= controller.dailyBudget);
                     final isOver = controller.overDays.contains(key) ||
-                        (isToday && controller.isOverBudget);
+                        daySpent > controller.dailyBudget;
 
                     final bg = isOver
                         ? colors.errorContainer
@@ -310,20 +420,38 @@ class AwardsScreen extends StatelessWidget {
                             ? colors.onPrimaryContainer
                             : colors.onSurfaceVariant;
 
-                    return Container(
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: bg,
-                        borderRadius: BorderRadius.circular(10),
-                        border: isToday
-                            ? Border.all(color: colors.primary, width: 2)
-                            : null,
-                      ),
-                      child: Text(
-                        '$day',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: fg,
+                    return GestureDetector(
+                      onTap: () {
+                        final label = _dayFormat.format(dt);
+                        final msg = daySpent == 0 && !isSaved && !isOver
+                            ? '$label: No spending logged yet'
+                            : isOver
+                                ? '$label: Used ${controller.formatAmount(daySpent)} (Over by ${controller.formatAmount(daySpent - controller.dailyBudget)})'
+                                : '$label: Used ${controller.formatAmount(daySpent)} • Saved ${controller.formatAmount(daySaved)}';
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(msg),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                      },
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: bg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: isToday
+                              ? Border.all(color: colors.primary, width: 2)
+                              : null,
+                        ),
+                        child: Text(
+                          '$day',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: fg,
+                          ),
                         ),
                       ),
                     );
@@ -341,7 +469,7 @@ class AwardsScreen extends StatelessWidget {
             crossAxisCount: 2,
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 1.25,
+            mainAxisExtent: 136,
           ),
           itemCount: badges.length,
           itemBuilder: (context, index) {
@@ -378,6 +506,8 @@ class AwardsScreen extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           b.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelLarge?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),

@@ -104,9 +104,20 @@ class _FakeStorage extends BudgetStorage {
   Future<void> clearAll() async {
     onboarded = false;
     profileName = '';
+    profileAvatar = '😎';
     budget = 50.0;
+    currency = 'RM';
+    themeMode = ThemeMode.system;
+    sarcasmLevel = 'Savage';
+    resetDay = 'Monday';
+    reminders = true;
+    advisory = true;
+    rewards = true;
     savedBank = 0.0;
     streak = 0;
+    lastDay = '';
+    savedDays = {};
+    overDays = {};
     items = [];
     quickLogs = [];
   }
@@ -160,6 +171,135 @@ void main() {
     expect(controller.remainingToday, 30.0);
 
     await controller.deleteExpense(added.id);
+    expect(controller.spentToday, 0.0);
+    expect(controller.remainingToday, 50.0);
+  });
+
+  test('ignores invalid amounts (NaN, Infinity, negative, zero)', () async {
+    final controller = BudgetController(storage: _FakeStorage());
+    await controller.init();
+    await controller.completeOnboarding(
+      name: 'Alex',
+      avatar: '🦊',
+      budget: 50.0,
+    );
+
+    await controller.addExpense(
+      category: ExpenseCategory.food,
+      amount: double.nan,
+    );
+    await controller.addExpense(
+      category: ExpenseCategory.food,
+      amount: double.infinity,
+    );
+    await controller.addExpense(
+      category: ExpenseCategory.food,
+      amount: -5.0,
+    );
+    await controller.addExpense(
+      category: ExpenseCategory.food,
+      amount: 0.0,
+    );
+    expect(controller.expenses, isEmpty);
+    expect(controller.spentToday, 0.0);
+
+    await controller.setDailyBudget(double.nan);
+    await controller.setDailyBudget(double.infinity);
+    await controller.setDailyBudget(-10.0);
+    expect(controller.dailyBudget, 50.0);
+  });
+
+  test('computes monthlyUsed and monthlySaved accurately', () async {
+    final controller = BudgetController(storage: _FakeStorage());
+    await controller.init();
+    await controller.completeOnboarding(
+      name: 'Alex',
+      avatar: '🦊',
+      budget: 50.0,
+    );
+
+    await controller.addExpense(
+      category: ExpenseCategory.food,
+      amount: 20.0,
+      createdAt: DateTime(2025, 3, 1, 12, 0),
+    );
+    await controller.addExpense(
+      category: ExpenseCategory.coffee,
+      amount: 15.0,
+      createdAt: DateTime(2025, 3, 2, 9, 0),
+    );
+    await controller.addExpense(
+      category: ExpenseCategory.fuel,
+      amount: 60.0,
+      createdAt: DateTime(2025, 3, 3, 18, 0),
+    );
+    await controller.addExpense(
+      category: ExpenseCategory.other,
+      amount: 10.0,
+      createdAt: DateTime(2025, 2, 28, 10, 0),
+    );
+
+    expect(controller.monthlyUsed(2025, 3), 95.0);
+    expect(controller.monthlySaved(2025, 3), 65.0);
+    expect(controller.monthlyUsed(2025, 2), 10.0);
+    expect(controller.monthlySaved(2025, 2), 40.0);
+  });
+
+  test('prevents duplicate Quick Log shortcuts on acceptQuickSuggest', () async {
+    final controller = BudgetController(storage: _FakeStorage());
+    await controller.init();
+    await controller.completeOnboarding(
+      name: 'Alex',
+      avatar: '🦊',
+      budget: 50.0,
+    );
+
+    await controller.addExpense(
+      category: ExpenseCategory.coffee,
+      amount: 8.0,
+      note: 'Latte',
+      suggestQuickLog: true,
+    );
+    await controller.acceptQuickSuggest();
+    expect(controller.quickLogs.length, 1);
+
+    await controller.addExpense(
+      category: ExpenseCategory.coffee,
+      amount: 8.0,
+      note: 'Latte',
+      suggestQuickLog: true,
+    );
+    await controller.acceptQuickSuggest();
+    expect(controller.quickLogs.length, 1);
+  });
+
+  test('clearTodayExpenses removes only today and keeps past days', () async {
+    final controller = BudgetController(storage: _FakeStorage());
+    await controller.init();
+    await controller.completeOnboarding(
+      name: 'Alex',
+      avatar: '🦊',
+      budget: 50.0,
+    );
+
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    await controller.addExpense(
+      category: ExpenseCategory.food,
+      amount: 18.0,
+      note: 'Yesterday meal',
+      createdAt: yesterday,
+    );
+    await controller.addExpense(
+      category: ExpenseCategory.coffee,
+      amount: 9.0,
+      note: 'Today coffee',
+    );
+    expect(controller.expenses.length, 2);
+    expect(controller.spentToday, 9.0);
+
+    await controller.clearTodayExpenses();
+    expect(controller.expenses.length, 1);
+    expect(controller.expenses.first.note, 'Yesterday meal');
     expect(controller.spentToday, 0.0);
     expect(controller.remainingToday, 50.0);
   });

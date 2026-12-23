@@ -229,14 +229,8 @@ class SettingsScreen extends StatelessWidget {
           icon: Icons.sentiment_very_satisfied_rounded,
           color: const Color(0xFFEF6C00),
           title: 'Sarcasm Level',
-          subtitle: 'Tone for over-budget tips',
-          trailing: Chip(label: Text(controller.sarcasmLevel)),
-          onTap: () => _cycleList(
-            context,
-            current: controller.sarcasmLevel,
-            options: BudgetController.sarcasmLevels,
-            onChanged: controller.setSarcasmLevel,
-          ),
+          subtitle: 'Auto-scales as spending goes over budget',
+          trailing: const Chip(label: Text('Auto')),
         ),
         sectionTitle('Notifications'),
         tile(
@@ -281,7 +275,7 @@ class SettingsScreen extends StatelessWidget {
           icon: Icons.menu_book_rounded,
           color: const Color(0xFF1E88E5),
           title: 'Quick Start Guide',
-          subtitle: 'Replay the 3-step app guideline anytime',
+          subtitle: 'Replay the 4-step app guideline anytime',
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => showQuickStartGuide(context),
         ),
@@ -341,14 +335,47 @@ class SettingsScreen extends StatelessWidget {
           title: "Clear Today's Expenses",
           subtitle: 'Start today fresh at ${controller.formatAmount(controller.dailyBudget)}',
           onTap: () async {
-            await controller.clearTodayExpenses();
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('🧹 Today cleared!'),
-                behavior: SnackBarBehavior.floating,
+            if (controller.todayExpenses.isEmpty) {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(
+                    content: Text('Nothing to clear today!'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              return;
+            }
+            final ok = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text("Clear Today's Expenses?"),
+                content: const Text(
+                  "This removes all expenses logged today so you can start fresh.",
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(false),
+                    child: const Text('Cancel'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.of(ctx).pop(true),
+                    child: const Text('Clear'),
+                  ),
+                ],
               ),
             );
+            if (ok != true) return;
+            await controller.clearTodayExpenses();
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                const SnackBar(
+                  content: Text('🧹 Today cleared!'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
           },
         ),
         tile(

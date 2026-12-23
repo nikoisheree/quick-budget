@@ -7,6 +7,9 @@ import '../widgets/add_expense_sheet.dart';
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key, required this.controller});
 
+  static final _dayDateFormat = DateFormat('EEE, d MMM yyyy');
+  static final _timeFormat = DateFormat('h:mm a');
+
   final BudgetController controller;
 
   String _dayLabel(DateTime day) {
@@ -15,7 +18,7 @@ class HistoryScreen extends StatelessWidget {
     final yesterday = today.subtract(const Duration(days: 1));
     if (day == today) return 'Today';
     if (day == yesterday) return 'Yesterday';
-    return DateFormat('EEE, d MMM yyyy').format(day);
+    return _dayDateFormat.format(day);
   }
 
   @override
@@ -23,7 +26,6 @@ class HistoryScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final grouped = controller.groupedExpenses;
     final days = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
-    final timeFormat = DateFormat('h:mm a');
 
     if (days.isEmpty) {
       return Center(
@@ -76,18 +78,26 @@ class HistoryScreen extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                 child: Row(
                   children: [
-                    Text(
-                      _dayLabel(day),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.primary,
+                    Flexible(
+                      child: Text(
+                        _dayLabel(day),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.primary,
+                        ),
                       ),
                     ),
                     const Spacer(),
-                    Text(
-                      controller.formatAmount(dayTotal),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: Text(
+                        controller.formatAmount(dayTotal),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -117,7 +127,7 @@ class HistoryScreen extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(
-                        '${expense.category.label} • ${expense.paymentMethod} • ${timeFormat.format(expense.createdAt)}',
+                        '${expense.category.label} • ${expense.paymentMethod} • ${_timeFormat.format(expense.createdAt)}',
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -134,8 +144,32 @@ class HistoryScreen extends StatelessWidget {
                               Icons.delete_outline_rounded,
                               size: 20,
                             ),
-                            onPressed: () =>
-                                controller.deleteExpense(expense.id),
+                            onPressed: () {
+                              final deleted = expense;
+                              controller.deleteExpense(deleted.id);
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Deleted ${controller.formatAmount(deleted.amount)} ${deleted.note.isEmpty ? deleted.category.label : deleted.note}',
+                                    ),
+                                    behavior: SnackBarBehavior.floating,
+                                    action: SnackBarAction(
+                                      label: 'Undo',
+                                      onPressed: () {
+                                        controller.addExpense(
+                                          category: deleted.category,
+                                          amount: deleted.amount,
+                                          note: deleted.note,
+                                          paymentMethod: deleted.paymentMethod,
+                                          createdAt: deleted.createdAt,
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                );
+                            },
                           ),
                         ],
                       ),

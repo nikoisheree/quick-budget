@@ -12,6 +12,8 @@ class HomeScreen extends StatelessWidget {
     required this.onEditBudget,
   });
 
+  static final _timeFormat = DateFormat('h:mm a');
+
   final BudgetController controller;
   final VoidCallback onEditBudget;
 
@@ -22,7 +24,6 @@ class HomeScreen extends StatelessWidget {
     final todayItems = controller.todayExpenses;
     final quickLogs = controller.quickLogs;
     final suggest = controller.pendingQuickSuggest;
-    final timeFormat = DateFormat('h:mm a');
     final remaining = controller.remainingToday;
 
     return ListView(
@@ -134,17 +135,25 @@ class HomeScreen extends StatelessWidget {
         const SizedBox(height: 20),
         Row(
           children: [
-            Text(
-              'Quick Log',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+            Flexible(
+              child: Text(
+                'Quick Log',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const Spacer(),
-            Text(
-              quickLogs.isEmpty ? 'Personalized' : '1-tap instant add',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
+            Flexible(
+              child: Text(
+                quickLogs.isEmpty ? 'Personalized' : '1-tap instant add',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ),
           ],
@@ -176,7 +185,7 @@ class HomeScreen extends StatelessWidget {
               crossAxisCount: 3,
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              childAspectRatio: 1.0,
+              mainAxisExtent: 112,
             ),
             itemCount: quickLogs.length,
             itemBuilder: (context, index) {
@@ -246,8 +255,9 @@ class HomeScreen extends StatelessWidget {
                     top: 0,
                     right: 0,
                     child: IconButton(
+                      tooltip: 'Remove shortcut',
                       visualDensity: VisualDensity.compact,
-                      iconSize: 14,
+                      iconSize: 16,
                       icon: Icon(Icons.close_rounded, color: colors.outline),
                       onPressed: () => controller.removeQuickLog(q.id),
                     ),
@@ -259,17 +269,25 @@ class HomeScreen extends StatelessWidget {
         const SizedBox(height: 24),
         Row(
           children: [
-            Text(
-              "Today's Expenses",
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+            Flexible(
+              child: Text(
+                "Today's Expenses",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const Spacer(),
-            Text(
-              '${todayItems.length} item${todayItems.length == 1 ? '' : 's'}',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
+            Flexible(
+              child: Text(
+                '${todayItems.length} item${todayItems.length == 1 ? '' : 's'}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ),
           ],
@@ -328,7 +346,7 @@ class HomeScreen extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    '${expense.category.label} • ${expense.paymentMethod} • ${timeFormat.format(expense.createdAt)}',
+                    '${expense.category.label} • ${expense.paymentMethod} • ${_timeFormat.format(expense.createdAt)}',
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -342,7 +360,32 @@ class HomeScreen extends StatelessWidget {
                       IconButton(
                         tooltip: 'Delete',
                         icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                        onPressed: () => controller.deleteExpense(expense.id),
+                        onPressed: () {
+                          final deleted = expense;
+                          controller.deleteExpense(deleted.id);
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Deleted ${controller.formatAmount(deleted.amount)} ${deleted.note.isEmpty ? deleted.category.label : deleted.note}',
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                                action: SnackBarAction(
+                                  label: 'Undo',
+                                  onPressed: () {
+                                    controller.addExpense(
+                                      category: deleted.category,
+                                      amount: deleted.amount,
+                                      note: deleted.note,
+                                      paymentMethod: deleted.paymentMethod,
+                                      createdAt: deleted.createdAt,
+                                    );
+                                  },
+                                ),
+                              ),
+                            );
+                        },
                       ),
                     ],
                   ),

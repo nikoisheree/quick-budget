@@ -70,15 +70,20 @@ class _WidgetPreviewScreenState extends State<WidgetPreviewScreen> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          isOver ? 'Over budget' : 'Left today',
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: colors.onSurfaceVariant,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            isOver ? 'Over budget' : 'Left today',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: colors.onSurfaceVariant,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                         const Spacer(),
                         IconButton.filled(
+                          tooltip: 'Add expense',
                           onPressed: () => showAddExpenseSheet(
                             context: context,
                             controller: c,
@@ -111,18 +116,27 @@ class _WidgetPreviewScreenState extends State<WidgetPreviewScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Spent ${c.formatAmount(c.spentToday)}',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
+                          Flexible(
+                            child: Text(
+                              'Spent ${c.formatAmount(c.spentToday)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                          Text(
-                            'Budget ${c.formatAmount(c.dailyBudget)}',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Budget ${c.formatAmount(c.dailyBudget)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],

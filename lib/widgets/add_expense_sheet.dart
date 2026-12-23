@@ -39,11 +39,13 @@ class _AddExpenseSheet extends StatefulWidget {
 }
 
 class _AddExpenseSheetState extends State<_AddExpenseSheet> {
-  static const _methods = ['Cash', 'eWallet', 'Card', 'QR'];
+  static const _baseMethods = ['Cash', 'eWallet', 'Card', 'QR'];
   late ExpenseCategory _category;
   late String _paymentMethod;
+  late List<String> _methods;
   late final TextEditingController _amountController;
   late final TextEditingController _noteController;
+  String? _amountError;
 
   bool get _isEditing => widget.existingExpense != null;
 
@@ -52,9 +54,9 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
     super.initState();
     _category = widget.initialCategory;
     _paymentMethod = widget.existingExpense?.paymentMethod ?? 'Cash';
-    if (!_methods.contains(_paymentMethod)) {
-      _paymentMethod = 'Cash';
-    }
+    _methods = _baseMethods.contains(_paymentMethod)
+        ? List.of(_baseMethods)
+        : [..._baseMethods, _paymentMethod];
     final existing = widget.existingExpense;
     _amountController = TextEditingController(
       text: existing == null
@@ -76,11 +78,12 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
   Future<void> _save() async {
     final parsed = double.tryParse(_amountController.text.trim());
     if (parsed == null || parsed <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter an amount greater than 0')),
-      );
+      setState(() {
+        _amountError = 'Please enter an amount greater than 0';
+      });
       return;
     }
+    setState(() => _amountError = null);
 
     if (_isEditing) {
       await widget.controller.updateExpense(
@@ -109,7 +112,7 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + bottomInset),
@@ -159,11 +162,17 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
               decoration: InputDecoration(
                 labelText: 'Amount',
                 prefixText: '${widget.controller.currency} ',
+                errorText: _amountError,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
                 filled: true,
               ),
+              onChanged: (_) {
+                if (_amountError != null) {
+                  setState(() => _amountError = null);
+                }
+              },
               onSubmitted: (_) => _save(),
             ),
             const SizedBox(height: 10),
@@ -178,6 +187,7 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
                   onPressed: () {
                     setState(() {
                       _amountController.text = value.toStringAsFixed(0);
+                      _amountError = null;
                     });
                   },
                 );

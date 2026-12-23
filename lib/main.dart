@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,53 +27,58 @@ class QuickBudgetApp extends StatefulWidget {
 
 class _QuickBudgetAppState extends State<QuickBudgetApp> {
   final BudgetController _controller = BudgetController();
+  late ThemeMode _themeMode = _controller.themeMode;
   static const _fallbackSeed = Color(0xFF0B6E4F);
 
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_handleThemeModeChange);
     _controller.init();
+  }
+
+  void _handleThemeModeChange() {
+    if (!mounted) return;
+    if (_controller.themeMode != _themeMode) {
+      setState(() => _themeMode = _controller.themeMode);
+    }
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_handleThemeModeChange);
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        return DynamicColorBuilder(
-          builder: (lightDynamic, darkDynamic) {
-            final lightScheme = lightDynamic ??
-                ColorScheme.fromSeed(
-                  seedColor: _fallbackSeed,
-                  brightness: Brightness.light,
-                );
-            final darkScheme = darkDynamic ??
-                ColorScheme.fromSeed(
-                  seedColor: _fallbackSeed,
-                  brightness: Brightness.dark,
-                );
-
-            return MaterialApp(
-              title: 'Quick Budget',
-              debugShowCheckedModeBanner: false,
-              themeMode: _controller.themeMode,
-              theme: ThemeData(
-                useMaterial3: true,
-                colorScheme: lightScheme,
-              ),
-              darkTheme: ThemeData(
-                useMaterial3: true,
-                colorScheme: darkScheme,
-              ),
-              home: _MainShell(controller: _controller),
+    return DynamicColorBuilder(
+      builder: (lightDynamic, darkDynamic) {
+        final lightScheme = lightDynamic ??
+            ColorScheme.fromSeed(
+              seedColor: _fallbackSeed,
+              brightness: Brightness.light,
             );
-          },
+        final darkScheme = darkDynamic ??
+            ColorScheme.fromSeed(
+              seedColor: _fallbackSeed,
+              brightness: Brightness.dark,
+            );
+
+        return MaterialApp(
+          title: 'Quick Budget',
+          debugShowCheckedModeBanner: false,
+          themeMode: _themeMode,
+          theme: ThemeData(
+            useMaterial3: true,
+            colorScheme: lightScheme,
+          ),
+          darkTheme: ThemeData(
+            useMaterial3: true,
+            colorScheme: darkScheme,
+          ),
+          home: _MainShell(controller: _controller),
         );
       },
     );
@@ -89,6 +96,10 @@ class _MainShell extends StatefulWidget {
 
 class _MainShellState extends State<_MainShell> {
   int _selectedIndex = 0;
+  bool _sawOnboarding = false;
+  bool _pendingGuide = false;
+  Uri? _pendingWidgetUri;
+  StreamSubscription<Uri?>? _widgetClickSub;
 
   @override
   void initState() {
@@ -96,12 +107,18 @@ class _MainShellState extends State<_MainShell> {
     _listenToWidgetLaunches();
   }
 
+  @override
+  void dispose() {
+    _widgetClickSub?.cancel();
+    super.dispose();
+  }
+
   void _listenToWidgetLaunches() {
     try {
       HomeWidget.initiallyLaunchedFromHomeWidget()
           .then(_handleWidgetUri)
           .catchError((_) {});
-      HomeWidget.widgetClicked.listen(
+      _widgetClickSub = HomeWidget.widgetClicked.listen(
         _handleWidgetUri,
         onError: (_) {},
       );
@@ -110,17 +127,26 @@ class _MainShellState extends State<_MainShell> {
     }
   }
 
+  bool _isQuickAddUri(Uri uri) => uri.scheme == 'quickbudget' && uri.host == 'add';
+
   void _handleWidgetUri(Uri? uri) {
-    if (uri == null || !mounted || !widget.controller.onboarded) return;
-    if (uri.host == 'add') {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        showAddExpenseSheet(
-          context: context,
-          controller: widget.controller,
-        );
-      });
+    if (uri == null || !mounted || !_isQuickAddUri(uri)) return;
+    if (!widget.controller.initialized) {
+      _pendingWidgetUri = uri;
+      return;
     }
+    if (!widget.controller.onboarded) return;
+    _openAddSheetPostFrame();
+  }
+
+  void _openAddSheetPostFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.controller.onboarded) return;
+      showAddExpenseSheet(
+        context: context,
+        controller: widget.controller,
+      );
+    });
   }
 
   Future<void> _showEditBudgetDialog() async {
@@ -215,121 +241,161 @@ class _MainShellState extends State<_MainShell> {
   Widget build(BuildContext context) {
     final controller = widget.controller;
 
-    if (!controller.initialized) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        if (!controller.initialized) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
 
-    if (!controller.onboarded) {
-      return OnboardingScreen(
-        controller: controller,
-        onFinished: () {
+        if (!controller.onboarded) {
+          _sawOnboarding = true;
+          _selectedIndex = 0;
+          return OnboardingScreen(
+            controller: controller,
+            onFinished: () {
+              _pendingGuide = true;
+            },
+          );
+        }
+
+        if (_sawOnboarding) {
+          _sawOnboarding = false;
+          _pendingGuide = true;
+        }
+
+        if (_pendingGuide) {
+          _pendingGuide = false;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) showQuickStartGuide(context);
           });
-        },
-      );
-    }
+        }
 
-    final titles = ['Quick Budget', 'History', 'Awards', 'Settings'];
-    final body = switch (_selectedIndex) {
-      0 => HomeScreen(
-          controller: controller,
-          onEditBudget: _showEditBudgetDialog,
-        ),
-      1 => HistoryScreen(controller: controller),
-      2 => AwardsScreen(controller: controller),
-      _ => SettingsScreen(
-          controller: controller,
-          onEditBudget: _showEditBudgetDialog,
-        ),
-    };
+        if (_pendingWidgetUri != null) {
+          final uri = _pendingWidgetUri!;
+          _pendingWidgetUri = null;
+          if (_isQuickAddUri(uri)) {
+            _openAddSheetPostFrame();
+          }
+        }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              titles[_selectedIndex],
-              style: const TextStyle(fontWeight: FontWeight.w700),
+        final titles = ['Quick Budget', 'History', 'Awards', 'Settings'];
+        final body = switch (_selectedIndex) {
+          0 => HomeScreen(
+              controller: controller,
+              onEditBudget: _showEditBudgetDialog,
             ),
-            if (_selectedIndex == 0) ...[
-              const SizedBox(width: 8),
-              ActionChip(
-                avatar: const Icon(Icons.shield_outlined, size: 14),
-                label: const Text('Private', style: TextStyle(fontSize: 11)),
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                onPressed: () {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          '🛡️ 100% on-device • No ads • Data never leaves your phone',
-                        ),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                },
+          1 => HistoryScreen(controller: controller),
+          2 => AwardsScreen(controller: controller),
+          _ => SettingsScreen(
+              controller: controller,
+              onEditBudget: _showEditBudgetDialog,
+            ),
+        };
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    titles[_selectedIndex],
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                if (_selectedIndex == 0) ...[
+                  const SizedBox(width: 8),
+                  ActionChip(
+                    avatar: const Icon(Icons.shield_outlined, size: 14),
+                    label: const Text('Private', style: TextStyle(fontSize: 11)),
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    onPressed: () {
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              '🛡️ 100% on-device • No ads • Data never leaves your phone',
+                            ),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                    },
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              IconButton(
+                tooltip: 'Switch theme (${controller.themeMode.name})',
+                onPressed: _cycleThemeMode,
+                icon: Icon(_themeIcon(controller.themeMode)),
               ),
             ],
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Switch theme (${controller.themeMode.name})',
-            onPressed: _cycleThemeMode,
-            icon: Icon(_themeIcon(controller.themeMode)),
           ),
-        ],
-      ),
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 220),
-        child: KeyedSubtree(
-          key: ValueKey(_selectedIndex),
-          child: body,
-        ),
-      ),
-      floatingActionButton: _selectedIndex == 3
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () => showAddExpenseSheet(
-                context: context,
-                controller: controller,
-              ),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Add'),
+          body: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 280),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) {
+              final slide = Tween<Offset>(
+                begin: const Offset(0, 0.03),
+                end: Offset.zero,
+              ).animate(animation);
+              return FadeTransition(
+                opacity: animation,
+                child: SlideTransition(position: slide, child: child),
+              );
+            },
+            child: KeyedSubtree(
+              key: ValueKey(_selectedIndex),
+              child: body,
             ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon: Icon(Icons.account_balance_wallet_rounded),
-            label: 'Today',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.history_outlined),
-            selectedIcon: Icon(Icons.history_rounded),
-            label: 'History',
+          floatingActionButton: _selectedIndex == 3
+              ? null
+              : FloatingActionButton.extended(
+                  onPressed: () => showAddExpenseSheet(
+                    context: context,
+                    controller: controller,
+                  ),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Add'),
+                ),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _selectedIndex,
+            onDestinationSelected: (index) =>
+                setState(() => _selectedIndex = index),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.account_balance_wallet_outlined),
+                selectedIcon: Icon(Icons.account_balance_wallet_rounded),
+                label: 'Today',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.history_outlined),
+                selectedIcon: Icon(Icons.history_rounded),
+                label: 'History',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.emoji_events_outlined),
+                selectedIcon: Icon(Icons.emoji_events_rounded),
+                label: 'Awards',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.settings_outlined),
+                selectedIcon: Icon(Icons.settings_rounded),
+                label: 'Settings',
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.emoji_events_outlined),
-            selectedIcon: Icon(Icons.emoji_events_rounded),
-            label: 'Awards',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded),
-            label: 'Settings',
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
